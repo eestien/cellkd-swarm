@@ -1,0 +1,1227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A swarm of agents writes a virtual-cell predictor</title>
+<style>
+:root{color-scheme:light;
+ --bg:#fff;--surface:#f6f6f5;--surface2:#ededeb;--line:rgba(0,0,0,.1);
+ --text:rgba(0,0,0,.86);--text2:rgba(0,0,0,.58);--head:#111;
+ --accent:#257de0;--accent-bg:#eef5fd;--accent-text:#1b64be;
+ --ok:#257de0;--net:#cf6129;--dep:#00b894;--bin:#b9b9b6;
+ --grid:rgba(0,0,0,.08);--axis:rgba(0,0,0,.22);
+ --sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;
+ --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+ --shadow:0 6px 24px rgba(0,0,0,.10);}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+ --bg:#0f1115;--surface:#181b20;--surface2:#20242a;--line:rgba(255,255,255,.14);
+ --text:rgba(255,255,255,.88);--text2:rgba(255,255,255,.62);--head:#fff;
+ --accent:#338ced;--accent-bg:#15202f;--accent-text:#84b9f3;
+ --ok:#338ced;--net:#e76624;--dep:#00a888;--bin:#666;
+ --grid:rgba(255,255,255,.08);--axis:rgba(255,255,255,.25);
+ --shadow:0 6px 24px rgba(0,0,0,.5);}}
+:root[data-theme="dark"]{color-scheme:dark;
+ --bg:#0f1115;--surface:#181b20;--surface2:#20242a;--line:rgba(255,255,255,.14);
+ --text:rgba(255,255,255,.88);--text2:rgba(255,255,255,.62);--head:#fff;
+ --accent:#338ced;--accent-bg:#15202f;--accent-text:#84b9f3;
+ --ok:#338ced;--net:#e76624;--dep:#00a888;--bin:#666;
+ --grid:rgba(255,255,255,.08);--axis:rgba(255,255,255,.25);
+ --shadow:0 6px 24px rgba(0,0,0,.5);}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.65 var(--sans);
+ -webkit-font-smoothing:antialiased}
+main{max-width:700px;margin:0 auto;padding:56px 24px 96px}
+.kicker{text-align:center;font:600 12px/1 var(--sans);letter-spacing:.14em;
+ text-transform:uppercase;color:var(--accent-text);margin-bottom:18px}
+h1{font:700 40px/1.15 var(--sans);color:var(--head);text-align:center;margin:0 0 18px;
+ letter-spacing:-.02em}
+.standfirst{text-align:center;font-size:20px;line-height:1.5;color:var(--text2);
+ margin:0 auto 28px;max-width:620px}
+h2{font:700 13px/1.3 var(--sans);letter-spacing:.1em;text-transform:uppercase;
+ color:var(--text2);margin:52px 0 14px;display:flex;align-items:baseline;gap:10px}
+h2 .n{color:var(--accent-text);font-variant-numeric:tabular-nums}
+h3{font:600 19px/1.4 var(--sans);color:var(--head);margin:32px 0 10px}
+p{margin:0 0 18px}
+ul{margin:0 0 18px;padding-left:22px}
+li{margin:0 0 8px}
+a{color:var(--accent-text)}
+code{font:500 .9em var(--mono);background:var(--surface2);padding:.1em .35em;border-radius:4px}
+.lede{font-size:19px;color:var(--text)}
+p.def{padding-left:14px;border-left:3px solid var(--line)}
+p.def b{color:var(--head)}
+text.fileh{font:600 15px var(--mono);fill:var(--head)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:26px 0}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.tile .lab{font-size:12px;color:var(--text2);letter-spacing:.04em;text-transform:uppercase;
+ margin-bottom:6px}
+.tile .val{font:700 30px/1.1 var(--sans);color:var(--head);font-variant-numeric:tabular-nums}
+.tile .sub{font-size:13px;color:var(--text2);margin-top:4px}
+.tile.hero{background:var(--accent-bg);border-color:transparent}
+.tile.hero .val{color:var(--accent-text)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13.5px;color:var(--text2);
+ margin:22px 0 -14px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend svg{flex:none;overflow:visible}
+figure{margin:34px 0;width:100%}
+figure svg{display:block;width:100%;height:auto;overflow:visible}
+figcaption{text-align:center;font-size:13.5px;line-height:1.55;color:var(--text2);margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:22px 0;
+ font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--text2);font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+td.num,th.num{text-align:right}
+tbody tr:hover{background:var(--surface)}
+blockquote{margin:22px 0;padding:14px 18px;border-left:3px solid var(--accent);
+ background:var(--surface);border-radius:0 8px 8px 0;font-size:15.5px;color:var(--text2)}
+blockquote p:last-child{margin:0}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:10px;
+ padding:16px 18px;font-size:15px;color:var(--text2);margin:24px 0}
+.tip{position:fixed;pointer-events:none;opacity:0;transition:opacity .09s;background:var(--bg);
+ border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:9px 11px;
+ font-size:13px;line-height:1.45;z-index:9;max-width:290px}
+.tip b{color:var(--head)}
+.toggle{position:fixed;top:14px;right:14px;background:var(--surface);border:1px solid var(--line);
+ color:var(--text2);border-radius:8px;padding:7px 11px;font:500 12px var(--sans);cursor:pointer}
+text.ax{font:500 12px var(--sans);fill:var(--text2);font-variant-numeric:tabular-nums}
+text.lbl{font:600 13px var(--sans);fill:var(--head);font-variant-numeric:tabular-nums}
+text.ann{font:600 12px var(--sans);fill:var(--text2);letter-spacing:.02em}
+text.dh{font:600 11px var(--sans);fill:var(--accent-text);letter-spacing:.11em}
+text.bt{font:600 13.5px var(--sans);fill:var(--head)}
+text.dn{font:400 12px var(--sans);fill:var(--text2)}
+text.fn{font:400 12px var(--sans);fill:var(--text2)}
+path.ring{fill:none;stroke:var(--axis);stroke-width:2}
+circle.st{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+circle.st-hot{fill:var(--accent-bg);stroke:var(--accent);stroke-width:1.5}
+circle.hub{fill:var(--accent-bg);stroke:none}
+rect.card{fill:var(--surface);stroke:var(--line);stroke-width:1}
+path.feed{fill:none;stroke:var(--axis);stroke-width:1.5;stroke-dasharray:4 4}
+.ico{stroke:var(--head);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ico-hub{stroke:var(--accent-text);stroke-width:1.8;fill:none;stroke-linecap:round}
+.ico-sm{stroke:var(--text2);stroke-width:1.6;fill:none;stroke-linecap:round}
+text.stw{font:600 19px var(--sans);fill:var(--head)}
+text.stn{font:400 12.5px var(--sans);fill:var(--text2)}
+text.hubw{font:600 20px var(--sans);fill:var(--accent-text)}
+text.cardh{font:600 16px var(--sans);fill:var(--head)}
+text.el{font:600 11.5px var(--sans);fill:var(--accent-text)}
+rect.bx{fill:var(--surface);stroke:var(--line);stroke-width:1}
+rect.bxa{fill:var(--accent-bg);stroke:none}
+rect.bxh{fill:var(--surface2);stroke:var(--line);stroke-width:1}
+rect.bxn{fill:none;stroke:var(--axis);stroke-width:1.5;stroke-dasharray:5 5}
+g.ag rect{fill:var(--surface2);stroke:none}
+g.ag text{font:500 11.5px var(--sans);fill:var(--text)}
+@media (max-width:620px){h1{font-size:31px}main{padding:40px 18px 72px}}
+</style>
+</head>
+<body>
+<button class="toggle" id="themeBtn" type="button">switch to dark</button>
+<div class="tip" id="tip"></div>
+<main>
+  <div class="kicker">Progress report · Virtual Cell Challenge 2025</div>
+  <h1>A swarm of agents writes a virtual-cell predictor</h1>
+  <p class="standfirst" id="standfirst"></p>
+
+  <h2><span class="n">01</span> The task</h2>
+  <p class="lede">The Virtual Cell Challenge 2025 asks one question: when a single
+  gene in a human stem cell is knocked down, how does the activity of every other
+  gene in that cell change?</p>
+
+  <p>In the experiment, one gene in human embryonic stem cells is turned down
+  using CRISPR interference. Then the activity of 18,080 genes is measured in each
+  of hundreds of single cells.</p>
+
+  <p class="def"><b>Target</b> — the gene that was knocked down.</p>
+
+  <p>Turning down one target changes many other genes. The program has to predict
+  those changes. It gets the name of a target and must return a few hundred cells
+  as the experiment would have measured them, including for targets it has never
+  seen.</p>
+
+  <p>The challenge scores a prediction with three measures and takes their
+  average:</p>
+  <ul>
+    <li>can you tell the prediction for one target apart from the predictions for
+    the others?</li>
+    <li>are the genes predicted to change most the ones that really changed
+    most?</li>
+    <li>how big is the error?</li>
+  </ul>
+  <p>Each measure is rescaled so that zero means “no better than giving the same
+  average answer for every target”. Anything below that counts as zero. So a score
+  above zero means the program beats that simple answer.</p>
+
+  <p>Real measurements exist for 300 targets, split into three groups:</p>
+  <ul>
+    <li><b>150 training targets.</b> The agents can read and analyse these
+    freely.</li>
+    <li><b>50 targets in the dev panel</b> (dev is short for development). The
+    program is scored on these during the work. The agents see the score, but
+    never the data.</li>
+    <li><b>100 targets in the hidden panel.</b> These are scored only after a
+    change has been accepted, outside the agents' containers. No agent ever sees
+    them.</li>
+  </ul>
+
+  <p>The agents work to raise the dev score, so a change can help on those 50
+  targets without helping anywhere else.</p>
+
+  <p>The hidden panel catches that. Every chart on this page shows both panels.
+  The gap between them is progress that does not carry over to new targets.</p>
+
+  <h2><span class="n">02</span> How the system works</h2>
+  <p class="lede">A swarm of AI agents works on one shared program. No single
+  agent can change it alone.</p>
+
+  <p>The program is a small Python package of six files. Each file handles one
+  part of the prediction.</p>
+
+  <p class="def"><b>Lane</b> — one of these six files, and the part of the
+  prediction it handles.</p>
+
+  <p>The picture below shows the six files, how they connect, and how many agents
+  worked on each.</p>
+
+  <figure>
+  <svg id="lanes" viewBox="0 0 652 544" role="img" aria-label="The six files of the program and how many agents work on each: four steps run one after another, the outside knowledge beside them, the file that runs them around them, and two reviewers who edit no file">
+<defs><g id="ln-person"><circle cx="0" cy="-5" r="4.5"/><path d="M-8 10 Q-8 1 0 1 Q8 1 8 10"/></g><marker id="lnh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--axis)"/></marker></defs>
+<rect class="bxn" x="1" y="1" width="650" height="440" rx="16"/>
+<text class="fileh" x="22" y="32">predict.py</text>
+<text class="stn" x="22" y="54">runs the four steps below in order, and is cautious</text>
+<text class="stn" x="22" y="72">with targets unlike anything in the training data</text>
+<text class="stn" x="577.0" y="32">2 agents</text>
+<use class="ico-sm" href="#ln-person" x="561.0" y="27"/>
+<use class="ico-sm" href="#ln-person" x="541.0" y="27"/>
+<rect class="card" x="22" y="92" width="400" height="60" rx="10"/>
+<text class="fileh" x="40" y="117">response.py</text>
+<text class="stn" x="40" y="138">the shape of the response: which way each gene moves</text>
+<text class="stn" x="351.0" y="117">2 agents</text>
+<use class="ico-sm" href="#ln-person" x="335.0" y="112"/>
+<use class="ico-sm" href="#ln-person" x="315.0" y="112"/>
+<path class="ring" d="M 62 156 L 62 172" marker-end="url(#lnh)"/>
+<path class="feed" d="M 422 122 L 444 122"/>
+<rect class="card" x="22" y="178" width="400" height="60" rx="10"/>
+<text class="fileh" x="40" y="203">magnitude.py</text>
+<text class="stn" x="40" y="224">how strongly this particular target pushes</text>
+<text class="stn" x="351.0" y="203">2 agents</text>
+<use class="ico-sm" href="#ln-person" x="335.0" y="198"/>
+<use class="ico-sm" href="#ln-person" x="315.0" y="198"/>
+<path class="ring" d="M 62 242 L 62 258" marker-end="url(#lnh)"/>
+<path class="feed" d="M 422 208 L 444 208"/>
+<rect class="card" x="22" y="264" width="400" height="60" rx="10"/>
+<text class="fileh" x="40" y="289">selection.py</text>
+<text class="stn" x="40" y="310">which genes respond at all, and which stay still</text>
+<text class="stn" x="357.9" y="289">1 agent</text>
+<use class="ico-sm" href="#ln-person" x="341.9" y="284"/>
+<path class="ring" d="M 62 328 L 62 344" marker-end="url(#lnh)"/>
+<path class="feed" d="M 422 294 L 444 294"/>
+<rect class="card" x="22" y="350" width="400" height="60" rx="10"/>
+<text class="fileh" x="40" y="375">sampling.py</text>
+<text class="stn" x="40" y="396">turns the profile into a few hundred single cells</text>
+<text class="stn" x="351.0" y="375">2 agents</text>
+<use class="ico-sm" href="#ln-person" x="335.0" y="370"/>
+<use class="ico-sm" href="#ln-person" x="315.0" y="370"/>
+<path class="feed" d="M 422 380 L 444 380"/>
+<rect class="card" x="444" y="92" width="186" height="318" rx="10"/>
+<text class="fileh" x="462" y="118">knowledge.py</text>
+<text class="stn" x="565.9" y="143">1 agent</text>
+<use class="ico-sm" href="#ln-person" x="549.9" y="138"/>
+<text class="stn" x="462" y="172">outside biological</text>
+<text class="stn" x="462" y="190">knowledge: how similar</text>
+<text class="stn" x="462" y="208">two genes and their</text>
+<text class="stn" x="462" y="226">proteins are, from</text>
+<text class="stn" x="462" y="244">public databases.</text>
+<text class="stn" x="462" y="280">Every step reads it.</text>
+<rect class="bxh" x="1" y="456" width="650" height="82" rx="12"/>
+<use class="ico-sm" href="#ln-person" x="24" y="480"/>
+<use class="ico-sm" href="#ln-person" x="44" y="480"/>
+<text class="cardh" x="72" y="485">Two reviewers</text>
+<text class="stn" x="72" y="507">write no code: they review the other agents' patches</text>
+<text class="stn" x="72" y="525">and approve or reject them</text>
+</svg>
+
+  <figcaption>The six files in the order they run, and the agents on each at
+  the end of the experiment.</figcaption>
+  </figure>
+
+  <p>For each target, the four steps run from top to bottom.
+  <code>predict.py</code> runs them in order. <code>knowledge.py</code> provides
+  outside biological data to all four.</p>
+
+  <p>Each agent is a language model in its own locked container, with its own copy
+  of the program. An agent can edit only its lane's file. When two agents share a
+  lane, each works on its own copy. The two reviewers write no code; they review
+  the other agents' patches.</p>
+
+  <p>Earlier in the experiment there were twice as many agents, spread across the
+  files in about the same way.</p>
+
+  <p>The next picture follows one change on its way into the program. Each circle
+  is a step, and the text next to it says what the step works on. After a merge,
+  every agent starts again from the new version.</p>
+
+  <figure>
+  <svg id="sys" viewBox="0 0 652 604" role="img" aria-label="One change goes round a loop: read, explore, edit, evaluate, submit, review, gate, merge, and back to read, around the shared program that every step starts from and the merge changes">
+<defs>
+
+  <g id="ic-doc"><rect x="-9" y="-12" width="18" height="24" rx="2.5"/>
+    <path d="M-4.5 -6 H4.5 M-4.5 0 H4.5 M-4.5 6 H1"/></g>
+  <g id="ic-glass"><circle cx="-2" cy="-2.5" r="8.5"/><path d="M4.2 3.8 L10 10"/></g>
+  <g id="ic-pencil"><path d="M-10 10 L-7.5 3.5 L4 -8 L8.5 -3.5 L-3 8 Z"/>
+    <path d="M4 -8 L8.5 -3.5"/></g>
+  <g id="ic-chart"><path d="M-10 11 H10"/><rect x="-8" y="0" width="5" height="9"/>
+    <rect x="-1.5" y="-7" width="5" height="16"/><rect x="5" y="-12" width="5" height="21"/></g>
+  <g id="ic-submit"><path d="M0 9 V-10 M-6 -4 L0 -10 L6 -4"/>
+    <path d="M-10 11 H10"/></g>
+  <g id="ic-check"><path d="M-11 0 L-6.5 5 L0.5 -6"/><path d="M4 -5 L12 5 M12 -5 L4 5"/></g>
+  <g id="ic-gate"><path d="M-12 -10 H12 L3 1 V9 L-3 12.5 V1 Z"/>
+    <circle cx="-7" cy="-14" r="2"/><circle cx="1" cy="-15" r="2"/>
+    <circle cx="9" cy="-14" r="2"/><circle cx="0" cy="15" r="2"/></g>
+  <g id="ic-merge"><path d="M-7 -12 V13"/><path d="M7 -12 V-3 Q7 3 1 3 H-7"/>
+    <circle cx="-7" cy="-12" r="2.6"/><circle cx="7" cy="-12" r="2.6"/>
+    <circle cx="-7" cy="3" r="3.4"/></g>
+  <g id="ic-person"><circle cx="0" cy="-7" r="6"/>
+    <path d="M-11 13 Q-11 1 0 1 Q11 1 11 13"/></g>
+  <g id="ic-chip"><rect x="-13" y="-13" width="26" height="26" rx="4"/>
+    <rect x="-5" y="-5" width="10" height="10" rx="1.5"/>
+    <path d="M-7 -13 V-18 M0 -13 V-18 M7 -13 V-18 M-7 13 V18 M0 13 V18 M7 13 V18"/>
+    <path d="M-13 -7 H-18 M-13 0 H-18 M-13 7 H-18 M13 -7 H18 M13 0 H18 M13 7 H18"/></g>
+  <g id="ic-data"><ellipse cx="0" cy="-8" rx="11" ry="4.5"/>
+    <path d="M-11 -8 V8 Q-11 12.5 0 12.5 Q11 12.5 11 8 V-8"/><path d="M-11 0 Q0 4.5 11 0"/></g>
+  <g id="ic-lock"><rect x="-9" y="-1" width="18" height="14" rx="2.5"/>
+    <path d="M-5 -1 V-6 Q-5 -11 0 -11 Q5 -11 5 -6 V-1"/></g>
+
+<marker id="rh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--axis)"/></marker>
+</defs>
+<path class="ring" d="M 369.0 89.9 A 160 160 0 0 1 404.6 104.6" marker-end="url(#rh)"/>
+<path class="ring" d="M 465.4 165.4 A 160 160 0 0 1 480.1 201.0" marker-end="url(#rh)"/>
+<path class="ring" d="M 480.1 287.0 A 160 160 0 0 1 465.4 322.6" marker-end="url(#rh)"/>
+<path class="ring" d="M 404.6 383.4 A 160 160 0 0 1 369.0 398.1" marker-end="url(#rh)"/>
+<path class="ring" d="M 283.0 398.1 A 160 160 0 0 1 247.4 383.4" marker-end="url(#rh)"/>
+<path class="ring" d="M 186.6 322.6 A 160 160 0 0 1 171.9 287.0" marker-end="url(#rh)"/>
+<path class="ring" d="M 171.9 201.0 A 160 160 0 0 1 186.6 165.4" marker-end="url(#rh)"/>
+<path class="ring" d="M 247.4 104.6 A 160 160 0 0 1 283.0 89.9" marker-end="url(#rh)"/>
+<circle class="st" cx="326.0" cy="84.0" r="30"/>
+<use class="ico" href="#ic-doc" x="326.0" y="84.0"/>
+<text class="stw" x="326.0" y="30.0" text-anchor="middle">read</text>
+<text class="stn" x="326.0" y="47.0" text-anchor="middle">the latest version</text>
+<circle class="st-hot" cx="439.1" cy="130.9" r="30"/>
+<use class="ico" href="#ic-glass" x="439.1" y="130.9"/>
+<text class="stw" x="470.2" y="99.8" text-anchor="start">explore</text>
+<text class="stn" x="470.2" y="116.8" text-anchor="start">the training data</text>
+<circle class="st" cx="486.0" cy="244.0" r="30"/>
+<use class="ico" href="#ic-pencil" x="486.0" y="244.0"/>
+<text class="stw" x="530.0" y="244.0" text-anchor="start">edit</text>
+<text class="stn" x="530.0" y="261.0" text-anchor="start">its own file</text>
+<circle class="st" cx="439.1" cy="357.1" r="30"/>
+<use class="ico" href="#ic-chart" x="439.1" y="357.1"/>
+<text class="stw" x="470.2" y="388.2" text-anchor="start">evaluate</text>
+<text class="stn" x="470.2" y="405.2" text-anchor="start">on the 50 dev targets</text>
+<circle class="st" cx="326.0" cy="404.0" r="30"/>
+<use class="ico" href="#ic-submit" x="326.0" y="404.0"/>
+<text class="stw" x="326.0" y="458.0" text-anchor="middle">submit</text>
+<text class="stn" x="326.0" y="475.0" text-anchor="middle">a patch</text>
+<circle class="st" cx="212.9" cy="357.1" r="30"/>
+<use class="ico" href="#ic-check" x="212.9" y="357.1"/>
+<text class="stw" x="181.8" y="388.2" text-anchor="end">review</text>
+<text class="stn" x="181.8" y="405.2" text-anchor="end">by another agent</text>
+<circle class="st" cx="166.0" cy="244.0" r="30"/>
+<use class="ico" href="#ic-gate" x="166.0" y="244.0"/>
+<text class="stw" x="122.0" y="244.0" text-anchor="end">gate</text>
+<text class="stn" x="122.0" y="261.0" text-anchor="end">measured again</text>
+<text class="stn" x="122.0" y="277.0" text-anchor="end">by the runner</text>
+<circle class="st" cx="212.9" cy="130.9" r="30"/>
+<use class="ico" href="#ic-merge" x="212.9" y="130.9"/>
+<text class="stw" x="181.8" y="99.8" text-anchor="end">merge</text>
+<text class="stn" x="181.8" y="116.8" text-anchor="end">into the program</text>
+<circle class="hub" cx="326" cy="244" r="84"/>
+<use class="ico-hub" href="#ic-doc" x="326" y="212"/>
+<text class="hubw" x="326" y="254" text-anchor="middle">the shared</text>
+<text class="hubw" x="326" y="278" text-anchor="middle">program</text>
+<rect class="card" x="0" y="496" width="208" height="100" rx="12"/>
+<use class="ico-sm" href="#ic-data" x="28" y="526"/>
+<text class="cardh" x="52" y="532">150 targets</text>
+<text class="stn" x="18" y="560">training data: agents may</text>
+<text class="stn" x="18" y="578">read and explore it</text>
+<rect class="card" x="222" y="496" width="208" height="100" rx="12"/>
+<use class="ico-sm" href="#ic-lock" x="250" y="526"/>
+<text class="cardh" x="274" y="532">50 targets</text>
+<text class="stn" x="240" y="560">dev panel: agents see the</text>
+<text class="stn" x="240" y="578">score, never the data</text>
+<rect class="card" x="444" y="496" width="208" height="100" rx="12"/>
+<use class="ico-sm" href="#ic-lock" x="472" y="526"/>
+<text class="cardh" x="496" y="532">100 targets</text>
+<text class="stn" x="462" y="560">hidden panel: scored only</text>
+<text class="stn" x="462" y="578">after a merge, never seen</text>
+</svg>
+
+  <figcaption>One change, from idea to merge. The highlighted step was added
+  partway through the experiment.</figcaption>
+  </figure>
+
+  <p>Three terms from the diagram:</p>
+
+  <p class="def"><b>Patch</b> — the change an agent proposes: the difference
+  between its copy and the shared program.</p>
+
+  <p class="def"><b>Gate</b> — the checks a patch must pass before it goes in.
+  First, another agent reviews it and approves or rejects it. Then the runner
+  (the program that runs the experiment, not an agent) scores the patched program
+  from scratch, with three fixed random seeds.</p>
+
+  <p class="def"><b>Merged</b> — accepted into the shared program. A patch is merged
+  only if the average score rose by at least <span id="bar"></span> and none of the
+  three seeds got worse. That bar is a little larger than the normal variation
+  between random seeds, so a change that clears it is a real improvement, not
+  noise.</p>
+
+  <p>The agents never see the answers they are scored on. They can read the 150
+  training targets freely and ask for their score on the dev panel, but they only
+  get back a number. The 100 hidden targets are never inside any agent's
+  container.</p>
+
+  <h2><span class="n">03</span> The score, change by change</h2>
+  <p class="lede" id="lede"></p>
+
+  <div class="legend" id="trajLegend"></div>
+  <figure>
+    <svg id="traj" viewBox="0 0 652 400" role="img"
+         aria-label="The official score after every merged change, on the dev panel and on the hidden panel, with a dashed line where the agents were given a sandbox tool"></svg>
+    <figcaption id="trajCap"></figcaption>
+  </figure>
+  <div id="toolsNote"></div>
+
+  <h2><span class="n">04</span> The three measures underneath</h2>
+  <p>The score above is the average of three measures, and they did not move
+  together.</p>
+
+  <p>Each panel below shows one measure on its own scale, for the dev panel and the
+  hidden panel.</p>
+
+  <figure>
+    <svg id="metrics" viewBox="0 0 652 250" role="img"
+         aria-label="Each of the three official measures separately, dev panel and hidden panel, after every merged change"></svg>
+    <figcaption id="metCap"></figcaption>
+  </figure>
+  <div id="metNote"></div>
+
+  <h2><span class="n">05</span> What each change cost, counted in patches</h2>
+  <p>Here, cost is counted in patches. Each patch is one idea an agent worked out,
+  tested and submitted. The patches that were not accepted are part of the cost of
+  the ones that were.</p>
+
+  <div class="tiles" id="costTiles"></div>
+  <div id="costNote"></div>
+
+  <p>The chart below shows every patch in the order it was submitted. The line is
+  the score of the shared program after each decision.</p>
+
+  <p>A patch that was not merged did not change the program, so its marker sits on
+  the line at the score the program already had.</p>
+
+  <p>Before the dashed line, the gate judged patches on six measures of our own
+  design; after it, on the challenge's three. The line uses neither: every merged
+  version has been scored again with the challenge's own scorer.</p>
+
+  <div class="legend" id="mapLegend"></div>
+
+  <figure>
+    <svg id="prmap" viewBox="0 0 652 380" role="img"
+         aria-label="Every patch the agents submitted, at the score of the shared program after it was ruled on"></svg>
+    <figcaption id="mapCap"></figcaption>
+  </figure>
+  <div id="staleNote"></div>
+
+  <h2><span class="n">06</span> Every merged change</h2>
+  <p>One row per accepted change, oldest first, starting with the program the
+  agents were given.</p>
+
+  <p>The description is the agent's own text from its patch. The dev panel column
+  matches the chart above. The hidden panel column is the same program scored on
+  the 100 targets no agent has seen.</p>
+  <table id="merges"><thead><tr>
+    <th>#</th><th>Part of the program</th><th>What changed, in the agent's own words</th>
+    <th class="num">Score on the dev panel</th><th class="num">Gain over the previous version</th>
+    <th class="num">Score on the hidden panel</th>
+  </tr></thead><tbody></tbody></table>
+
+  <h2><span class="n">07</span> Does it hold on targets no agent has seen?</h2>
+  <div id="transfer"></div>
+
+  <h2><span class="n">08</span> Where it would have finished in 2025</h2>
+  <div id="boardText"></div>
+  <figure>
+    <svg id="board" viewBox="0 0 652 330" role="img"
+         aria-label="The final 2025 leaderboard by rank and score, with the hidden-panel score of the program the agents were given and of the final program drawn across it"></svg>
+    <figcaption>Grey dots are the 30 leaderboard entries we have; dashed lines
+    cover the ranks between them.</figcaption>
+  </figure>
+
+  <h2><span class="n">09</span> Conclusion</h2>
+  <div id="conclusion"></div>
+
+  <h2><span class="n">10</span> Next steps</h2>
+  <p>The next run builds on what this one showed.</p>
+  <ul>
+    <li><b>Feedback on each of the three measures.</b> Today an agent mostly sees
+    one number, the average. In the next run it sees each measure separately, next
+    to the shared program's values, and is told plainly that the error measure
+    cannot move. It then knows where its change helped and where it did not,
+    instead of finding out by trial. This is already built and tested, but not yet
+    used in a full run.</li>
+    <li><b>More knowledge tools.</b> Today the program's outside knowledge comes
+    from three sources: protein similarity, known protein interactions and written
+    descriptions of each gene. In the next run the agents get tools to look up
+    more, such as pathway databases, gene function annotations and gene expression
+    atlases, so the knowledge lane has more biology to build on.</li>
+  </ul>
+
+</main>
+<script>
+const DATA = /*DATA*/{"generated": 1797442793.144593, "run": "own-24h", "prs_all": [{"run": "v2", "id": 1, "lane": "magnitude", "status": "merged", "title": "per-gene strength from ESM-2-similar training targets", "score": 0.1587395879528437, "gain": 0.11222056605637143, "threshold": 0.01, "seq": 1, "bars": 11.222056605637142, "main_after": 0.04735883733460375}, {"run": "v2", "id": 2, "lane": "magnitude", "status": "stale", "title": "per-target strength from ESM-2 nearest training targets", "score": 0.16246239792618988, "gain": 0.1159433760297176, "threshold": 0.01, "seq": 2, "bars": 11.59433760297176, "main_after": 0.04735883733460375}, {"run": "v2", "id": 3, "lane": "magnitude", "status": "stale", "title": "per-target response strength from ESM-2-nearest training norms", "score": 0.14697511541180472, "gain": 0.10045609351533244, "threshold": 0.01, "seq": 3, "bars": 10.045609351533244, "main_after": 0.04735883733460375}, {"run": "v2", "id": 4, "lane": "response", "status": "rejected", "title": "target-specific profile via ESM-2 softmax blend of training responses", "score": 0.06888677551467398, "gain": -0.0899, "threshold": 0.01, "seq": 4, "bars": -8.989999999999998, "main_after": 0.04735883733460375}, {"run": "v2", "id": 5, "lane": "magnitude", "status": "rejected", "title": "predict per-target response strength from ESM-2-similar training responses", "score": 0.15875497341726943, "gain": 0.0, "threshold": 0.01, "seq": 5, "bars": 0.0, "main_after": 0.04735883733460375}, {"run": "v2", "id": 6, "lane": "sampling", "status": "rejected", "title": "emit moved genes from NB (control dispersion, perturbed mean), depth-scaled", "score": 0.05806678753190503, "gain": -0.1007, "threshold": 0.01, "seq": 6, "bars": -10.07, "main_after": 0.04735883733460375}, {"run": "v2", "id": 7, "lane": "response", "status": "merged", "title": "kernel-ridge blend of training responses on combined ESM-2+GenePT+STRING similarity", "score": 0.22627720757414896, "gain": 0.06753761962130525, "threshold": 0.01, "seq": 7, "bars": 6.7537619621305245, "main_after": 0.05907309957741058}, {"run": "v2", "id": 8, "lane": "response", "status": "stale", "title": "target-specific shape via ESM-2 + GenePT weighted blend of the 150 measured responses", "score": 0.17182948481231766, "gain": 0.013089896859473954, "threshold": 0.01, "seq": 8, "bars": 1.3089896859473953, "main_after": 0.05907309957741058}, {"run": "v2", "id": 9, "lane": "response", "status": "merged", "title": "sharpen kernel-ridge blend (lam 20 -> 10)", "score": 0.245300653785971, "gain": 0.01902344621182206, "threshold": 0.01, "seq": 9, "bars": 1.902344621182206, "main_after": 0.0744547795008766}, {"run": "v2", "id": 10, "lane": "response", "status": "stale", "title": "CV-tune the ridge regularisation on the combined kernel", "score": 0.24617741720460487, "gain": 0.01990020963045594, "threshold": 0.01, "seq": 10, "bars": 1.9900209630455938, "main_after": 0.0744547795008766}, {"run": "v2", "id": 11, "lane": "response", "status": "merged", "title": "query-side sharpening k -> sign(k)*|k|^2 (P_QUERY global const)", "score": 0.26184445862516076, "gain": 0.01654380483918977, "threshold": 0.01, "seq": 11, "bars": 1.6543804839189769, "main_after": 0.0838690336568418}, {"run": "v2", "id": 12, "lane": "response", "status": "rejected", "title": "sharpen query vector only (keep kernel K smooth) \u2014 pds_cosine +0.117", "score": 0.2618444586251607, "gain": -0.0, "threshold": 0.01, "seq": 12, "bars": -0.0, "main_after": 0.0838690336568418}, {"run": "v2", "id": 13, "lane": "knowledge", "status": "merged", "title": "attenuated 2-hop pathway-level STRING partners in string_neighbours", "score": 0.27547389317448895, "gain": 0.01362943454932819, "threshold": 0.01, "seq": 13, "bars": 1.362943454932819, "main_after": 0.0919871140849765}, {"run": "v2", "id": 14, "lane": "magnitude", "status": "merged", "title": "combined-kernel neighbour-norm with p=8 sharpening (0.2859, +0.0104)", "score": 0.28586979527152273, "gain": 0.010395902097033782, "threshold": 0.01, "seq": 14, "bars": 1.0395902097033782, "main_after": 0.09717617441414896}, {"run": "v2", "id": 15, "lane": "sampling", "status": "merged", "title": "up-reg-only variance shrinkage (ALPHA=0.10, +0.0131)", "score": 0.2989995197231254, "gain": 0.013129724451602653, "threshold": 0.01, "seq": 15, "bars": 1.3129724451602653, "main_after": 0.10112229582573784}, {"run": "v2", "id": 16, "lane": "pipeline", "status": "merged", "title": "confidence-based shrinkage toward generic prior (OOD safety net + moderate-confidence regularisation", "score": 0.3109960121865915, "gain": 0.011996492463466069, "threshold": 0.01, "seq": 16, "bars": 1.1996492463466069, "main_after": 0.10484897580418222}, {"run": "v2.1", "id": 1, "lane": "sampling", "status": "merged", "title": "Increase up-reg shrinkage ALPHA from 0.10 to 0.20", "score": 0.11229175308655309, "gain": 0.0070567632450612705, "threshold": 0.0058, "seq": 17, "bars": 1.2166833181140122, "main_after": 0.11539299004340302}, {"run": "v2.1", "id": 2, "lane": "response", "status": "merged", "title": "lower LAM from 10.0 to 5.0", "score": 0.13505635298381913, "gain": 0.022764599897266036, "threshold": 0.0058, "seq": 18, "bars": 3.924931016770006, "main_after": 0.1378016833898355}, {"run": "v2.1", "id": 3, "lane": "magnitude", "status": "merged", "title": "Increase magnitude scale factor by 15% (0.85\u21921.15)", "score": 0.142888490323827, "gain": 0.007832137340007872, "threshold": 0.0058, "seq": 19, "bars": 1.350368506897909, "main_after": 0.14724958669972457}, {"run": "v2.1", "id": 4, "lane": "magnitude", "status": "merged", "title": "increase GLOBAL_SCALE from 1.15 to 1.5", "score": 0.15132859993509692, "gain": 0.008440109611269925, "threshold": 0.0058, "seq": 20, "bars": 1.455191312287918, "main_after": 0.15191654279320035}, {"run": "v2.1", "id": 5, "lane": "sampling", "status": "rejected", "title": "center resampled cells at true mean instead of scaling by ratio", "score": 0.1496467391453843, "gain": -0.0017, "threshold": 0.0058, "seq": 21, "bars": -0.2931034482758621, "main_after": 0.15191654279320035}, {"run": "v2.1", "id": 6, "lane": "sampling", "status": "merged", "title": "center resampled cells at true mean instead of scaling by ratio", "score": 0.16621587931916368, "gain": 0.014887279384066754, "threshold": 0.0058, "seq": 22, "bars": 2.5667723075977165, "main_after": 0.16913990243218704}, {"run": "v2.1", "id": 7, "lane": "selection", "status": "stale", "title": "Relax selection threshold from 0.1 to 0.05", "score": 0.16256206781764124, "gain": 0.011233467882544312, "threshold": 0.0058, "seq": 23, "bars": 1.9368048073352264, "main_after": 0.16913990243218704}, {"run": "v2.1", "id": 8, "lane": "magnitude", "status": "merged", "title": "increase _GLOBAL_SCALE from 1.5 to 2.0", "score": 0.17368385657389374, "gain": 0.007467977254730057, "threshold": 0.0058, "seq": 24, "bars": 1.287582285298286, "main_after": 0.17428861662276848}, {"run": "v2.1", "id": 9, "lane": "magnitude", "status": "rejected", "title": "increase _GLOBAL from 16 to 32", "score": 0.17867929674459684, "gain": 0.005, "threshold": 0.0058, "seq": 25, "bars": 0.8620689655172414, "main_after": 0.17428861662276848}, {"run": "v2.1", "id": 10, "lane": "magnitude", "status": "merged", "title": "increase _GLOBAL_SCALE from 2.0 to 4.0", "score": 0.18242799192937187, "gain": 0.008744135355478133, "threshold": 0.0058, "seq": 26, "bars": 1.507609544047954, "main_after": 0.18380613595716214}, {"run": "v2.1", "id": 11, "lane": "magnitude", "status": "merged", "title": "increase _GLOBAL_SCALE from 4.0 to 6.0", "score": 0.20170255050683097, "gain": 0.019274558577459106, "threshold": 0.0058, "seq": 27, "bars": 3.3231997547343286, "main_after": 0.20391054436384856}, {"run": "v2.1", "id": 12, "lane": "selection", "status": "merged", "title": "mask by expressed & |lfc| > 0.15", "score": 0.21314017608650737, "gain": 0.011437625579676397, "threshold": 0.0058, "seq": 28, "bars": 1.9720044102890342, "main_after": 0.2139559547417452}], "v2_tokens": {"merges": [{"pr": 1, "lane": "magnitude", "t": 1797001619.27, "calls": 350, "prompt": 3673615, "completion": 662333, "hours": 0.62}, {"pr": 7, "lane": "response", "t": 1797010259.23, "calls": 1672, "prompt": 33379543, "completion": 2488581, "hours": 3.02}, {"pr": 9, "lane": "response", "t": 1797014836.78, "calls": 2163, "prompt": 44734164, "completion": 3189339, "hours": 4.29}, {"pr": 11, "lane": "response", "t": 1797030726.6, "calls": 4456, "prompt": 98084755, "completion": 6440850, "hours": 8.7}, {"pr": 13, "lane": "knowledge", "t": 1797060825.95, "calls": 8830, "prompt": 199831448, "completion": 13407352, "hours": 17.07}, {"pr": 14, "lane": "magnitude", "t": 1797077062.36, "calls": 11370, "prompt": 258911067, "completion": 17482836, "hours": 21.58}, {"pr": 15, "lane": "sampling", "t": 1797086417.19, "calls": 12913, "prompt": 294895570, "completion": 19369129, "hours": 24.17}, {"pr": 16, "lane": "pipeline", "t": 1797109655.07, "calls": 17426, "prompt": 400337905, "completion": 24032514, "hours": 30.63}], "total_calls": 27593, "total_prompt": 635434403, "total_completion": 38078993, "start": 1796999389.24}, "v2_meta": {"threshold": 0.01, "agents": 24, "hours": 48.0, "prs": [{"run": "v2", "id": 1, "lane": "magnitude", "status": "merged", "title": "magnitude: per-gene strength from ESM-2-similar training targets", "score": 0.1587395879528437, "gain": 0.11222056605637143}, {"run": "v2", "id": 2, "lane": "magnitude", "status": "stale", "title": "magnitude: per-target strength from ESM-2 nearest training targets", "score": 0.16246239792618988, "gain": 0.1159433760297176}, {"run": "v2", "id": 3, "lane": "magnitude", "status": "stale", "title": "magnitude: per-target response strength from ESM-2-nearest training norms", "score": 0.14697511541180472, "gain": 0.10045609351533244}, {"run": "v2", "id": 4, "lane": "response", "status": "rejected", "title": "response: target-specific profile via ESM-2 softmax blend of training responses", "score": 0.06888677551467398, "gain": -0.0899}, {"run": "v2", "id": 5, "lane": "magnitude", "status": "rejected", "title": "magnitude: predict per-target response strength from ESM-2-similar training responses", "score": 0.15875497341726943, "gain": 0.0}, {"run": "v2", "id": 6, "lane": "sampling", "status": "rejected", "title": "sampling: emit moved genes from NB (control dispersion, perturbed mean), depth-scaled", "score": 0.05806678753190503, "gain": -0.1007}, {"run": "v2", "id": 7, "lane": "response", "status": "merged", "title": "response: kernel-ridge blend of training responses on combined ESM-2+GenePT+STRING similarity", "score": 0.22627720757414896, "gain": 0.06753761962130525}, {"run": "v2", "id": 8, "lane": "response", "status": "stale", "title": "response: target-specific shape via ESM-2 + GenePT weighted blend of the 150 measured responses", "score": 0.17182948481231766, "gain": 0.013089896859473954}, {"run": "v2", "id": 9, "lane": "response", "status": "merged", "title": "response: sharpen kernel-ridge blend (lam 20 -> 10)", "score": 0.245300653785971, "gain": 0.01902344621182206}, {"run": "v2", "id": 10, "lane": "response", "status": "stale", "title": "response: CV-tune the ridge regularisation on the combined kernel", "score": 0.24617741720460487, "gain": 0.01990020963045594}, {"run": "v2", "id": 11, "lane": "response", "status": "merged", "title": "response: query-side sharpening k -> sign(k)*|k|^2 (P_QUERY global const)", "score": 0.26184445862516076, "gain": 0.01654380483918977}, {"run": "v2", "id": 12, "lane": "response", "status": "rejected", "title": "response: sharpen query vector only (keep kernel K smooth) \u2014 pds_cosine +0.117", "score": 0.2618444586251607, "gain": -0.0}, {"run": "v2", "id": 13, "lane": "knowledge", "status": "merged", "title": "knowledge: attenuated 2-hop pathway-level STRING partners in string_neighbours", "score": 0.27547389317448895, "gain": 0.01362943454932819}, {"run": "v2", "id": 14, "lane": "magnitude", "status": "merged", "title": "magnitude: combined-kernel neighbour-norm with p=8 sharpening (0.2859, +0.0104)", "score": 0.28586979527152273, "gain": 0.010395902097033782}, {"run": "v2", "id": 15, "lane": "sampling", "status": "merged", "title": "sampling: up-reg-only variance shrinkage (ALPHA=0.10, +0.0131)", "score": 0.2989995197231254, "gain": 0.013129724451602653}, {"run": "v2", "id": 16, "lane": "pipeline", "status": "merged", "title": "pipeline: confidence-based shrinkage toward generic prior (OOD safety net + moderate-confidence regularisation", "score": 0.3109960121865915, "gain": 0.011996492463466069}], "evaluations": 896, "submitted": 12}, "tokens": {"completion": -41493640.0, "prompt": -63472400.0, "measured_from": "sampler", "calls": 251}, "v2_merges": 8, "v21_merges": 9, "line": [{"run": "v2", "i": 0, "commit": "2c8dc1e57964", "subject": "seed baseline", "lane": "", "title": "seed baseline", "overall": 0.006621127150193228, "mae": 0.005758284251546342, "pds": 0.003330557868442829, "des": 0.010774539330590513, "official": null, "tokens": 0.0, "hidden": 0.009562361752425077, "hid": {"mae": 0.01861933134217264, "pds": 0.0006139991813345844, "des": 0.00945375473376801}, "transfer": null, "scorer": "cell-eval 2025", "uptime": 0.0, "x": 0}, {"run": "v2", "i": 1, "commit": "60c2e8a66f40", "subject": "PR #1: magnitude: per-gene strength from ESM-2-similar training targets (agent-16, magnitude)", "lane": "magnitude", "title": "per-gene strength from ESM-2-similar training targets", "overall": 0.04735883733460375, "mae": 0.0, "pds": 0.015820149875103957, "des": 0.12625636212870728, "official": null, "tokens": 662333, "hidden": 0.04345822492752003, "hid": {"mae": 0.0, "pds": 0.022513303315595597, "des": 0.1078613714669645}, "transfer": null, "scorer": "cell-eval 2025", "uptime": 0.62, "x": 1}, {"run": "v2", "i": 2, "commit": "8cb493b743e5", "subject": "PR #7: response: kernel-ridge blend of training responses on combined ESM-2+GenePT+STRING similarity (agent-21, response)", "lane": "response", "title": "kernel-ridge blend of training responses on combined ESM-2+GenePT+STRING similarity", "overall": 0.05907309957741058, "mae": 0.0, "pds": 0.051623646960865584, "des": 0.12559565177136617, "official": null, "tokens": 2488581, "hidden": 0.0622276899392055, "hid": {"mae": 0.0, "pds": 0.07142857142857174, "des": 0.11525449838904475}, "transfer": null, "scorer": "cell-eval 2025", "uptime": 3.02, "x": 2}, {"run": "v2", "i": 3, "commit": "45b7fd6e1766", "subject": "PR #9: response: sharpen kernel-ridge blend (lam 20 -> 10) (agent-17, response)", "lane": "response", "title": "sharpen kernel-ridge blend (lam 20 -> 10)", "overall": 0.0744547795008766, "mae": 0.0, "pds": 0.08659450457951678, "des": 0.136769833923113, "official": null, "tokens": 3189339, "hidden": 0.06999472017160878, "hid": {"mae": 0.0, "pds": 0.08657388456815346, "des": 0.12341027594667288}, "transfer": null, "scorer": "cell-eval 2025", "uptime": 4.29, "x": 3}, {"run": "v2", "i": 4, "commit": "6be94d003bd0", "subject": "PR #11: response: query-side sharpening k -> sign(k)*|k|^2 (P_QUERY global const) (agent-1, response)", "lane": "response", "title": "query-side sharpening k -> sign(k)*|k|^2 (P_QUERY global const)", "overall": 0.0838690336568418, "mae": 0.0, "pds": 0.12323064113238999, "des": 0.12837645983813545, "official": null, "tokens": 6440850, "hidden": 0.07882068415411399, "hid": {"mae": 0.0, "pds": 0.11891117478510035, "des": 0.11755087767724164}, "transfer": null, "scorer": "cell-eval 2025", "uptime": 8.7, "x": 4}, {"run": "v2", "i": 5, "commit": "db627ebab6a4", "subject": "PR #13: knowledge: attenuated 2-hop pathway-level STRING partners in string_neighbours (agent-5, knowledge)", "lane": "knowledge", "title": "attenuated 2-hop pathway-level STRING partners in string_neighbours", "overall": 0.0919871140849765, "mae": 0.0, "pds": 0.14487926727726896, "des": 0.13108207497766058, "official": null, "tokens": 13407352, "hidden": 0.08764419980181086, "hid": {"mae": 0.0, "pds": 0.14244781006958587, "des": 0.12048478933584666}, "transfer": null, "scorer": "cell-eval 2025", "uptime": 17.07, "x": 5}, {"run": "v2", "i": 6, "commit": "e3d9218013fa", "subject": "PR #14: magnitude: combined-kernel neighbour-norm with p=8 sharpening (0.2859, +0.0104) (agent-22, magnitude)", "lane": "magnitude", "title": "combined-kernel neighbour-norm with p=8 sharpening (0.2859, +0.0104)", "overall": 0.09717617441414896, "mae": 0.0, "pds": 0.1565362198168192, "des": 0.13499230342562768, "official": null, "tokens": 17482836, "hidden": 0.10900328845030767, "hid": {"mae": 0.0, "pds": 0.1954564060581251, "des": 0.13155345929279796}, "transfer": null, "scorer": "cell-eval 2025", "uptime": 21.58, "x": 6}, {"run": "v2", "i": 7, "commit": "15f67f994c26", "subject": "PR #15: sampling: up-reg-only variance shrinkage (ALPHA=0.10, +0.0131) (agent-2, sampling)", "lane": "sampling", "title": "up-reg-only variance shrinkage (ALPHA=0.10, +0.0131)", "overall": 0.10112229582573784, "mae": 0.0, "pds": 0.16819317235636969, "des": 0.13517371512084386, "official": null, "tokens": 19369129, "hidden": 0.11076424096654643, "hid": {"mae": 0.0, "pds": 0.20568972574703193, "des": 0.12660299715260737}, "transfer": null, "scorer": "cell-eval 2025", "uptime": 24.17, "x": 7}, {"run": "v2", "i": 8, "commit": "9f88b2c61590", "subject": "PR #16: pipeline: confidence-based shrinkage toward generic prior (OOD safety net + moderate-confidence regularisation) (agent-11, pipeline)", "lane": "pipeline", "title": "confidence-based shrinkage toward generic prior (OOD safety net + moderate-confidence regularisation)", "overall": 0.10484897580418222, "mae": 0.0, "pds": 0.18401332223147387, "des": 0.1305336051810728, "official": null, "tokens": 24032514, "hidden": 0.11016442063622789, "hid": {"mae": 0.0, "pds": 0.2079410560785917, "des": 0.12255220583009195}, "transfer": null, "scorer": "cell-eval 2025", "uptime": 30.63, "gate_mean": 0.10523498984149182, "x": 8}, {"run": "v2.1", "commit": "3fcb7d638dfa", "lane": "sampling", "title": "Increase up-reg shrinkage ALPHA from 0.10 to 0.20", "pr": 1, "author": "agent-8", "reviewers": ["agent-7"], "gate_mean": 0.11229175308655309, "overall": 0.11539299004340302, "official": 0.11539299004340302, "mae": 0.0, "pds": 0.21398834304746048, "des": 0.1321906270827486, "hidden": 0.1108343613697112, "hid": {"mae": 0.0, "pds": 0.2155819347796426, "des": 0.116921149329491}, "transfer": 0.9870213824543415, "scorer": "cell-eval 2025", "uptime": 51.49828888893128, "x": 9}, {"run": "v2.1", "commit": "4e37ec6789fe", "lane": "response", "title": "lower LAM from 10.0 to 5.0", "pr": 2, "author": "agent-1", "reviewers": ["agent-12"], "gate_mean": 0.13505635298381913, "overall": 0.1378016833898355, "official": 0.1378016833898355, "mae": 0.0, "pds": 0.27976686094920944, "des": 0.13363818922029708, "hidden": 0.12615715039913974, "hid": {"mae": 0.0, "pds": 0.2593123209169055, "des": 0.11915913028051374}, "transfer": 0.9341074863339041, "scorer": "cell-eval 2025", "uptime": 54.015347222222225, "x": 10}, {"run": "v2.1", "commit": "29a5280331f7", "lane": "magnitude", "title": "Increase magnitude scale factor by 15% (0.85\u21921.15)", "pr": 3, "author": "agent-4", "reviewers": ["agent-7"], "gate_mean": 0.142888490323827, "overall": 0.14724958669972457, "official": 0.14724958669972457, "mae": 0.0, "pds": 0.30557868442964187, "des": 0.13617007566953182, "hidden": 0.12989869473443835, "hid": {"mae": 0.0, "pds": 0.2694091963432937, "des": 0.12028688786002134}, "transfer": 0.9090913791590213, "scorer": "cell-eval 2025", "uptime": 57.38275277780162, "x": 11}, {"run": "v2.1", "commit": "1e7fc8a2f960", "lane": "magnitude", "title": "increase GLOBAL_SCALE from 1.15 to 1.5", "pr": 4, "author": "agent-10", "reviewers": ["agent-7"], "gate_mean": 0.15132859993509692, "overall": 0.15191654279320035, "official": 0.15191654279320035, "mae": 0.0, "pds": 0.31640299750208145, "des": 0.13934663087751958, "hidden": 0.13874681906116873, "hid": {"mae": 0.0, "pds": 0.2924682767089642, "des": 0.12377218047454203}, "transfer": 0.9168578782905256, "scorer": "cell-eval 2025", "uptime": 59.19650000002649, "x": 12}, {"run": "v2.1", "commit": "80e7dab32199", "lane": "sampling", "title": "center resampled cells at true mean instead of scaling by ratio", "pr": 6, "author": "agent-2", "reviewers": ["agent-7"], "gate_mean": 0.16621587931916368, "overall": 0.16913990243218704, "official": 0.16913990243218704, "mae": 0.0, "pds": 0.3530391340549542, "des": 0.15438057324160695, "hidden": 0.1439730010682911, "hid": {"mae": 0.0, "pds": 0.29048983490244207, "des": 0.14142916830243127}, "transfer": 0.8661807864448238, "scorer": "cell-eval 2025", "uptime": 61.062655555605886, "x": 13}, {"run": "v2.1", "commit": "3f9399e6ef19", "lane": "magnitude", "title": "increase _GLOBAL_SCALE from 1.5 to 2.0", "pr": 8, "author": "agent-4", "reviewers": ["agent-7"], "gate_mean": 0.17368385657389374, "overall": 0.17428861662276848, "official": 0.17428861662276848, "mae": 0.0, "pds": 0.3646960865945049, "des": 0.15816976327380056, "hidden": 0.1648376312418404, "hid": {"mae": 0.0, "pds": 0.3517533087733658, "des": 0.14275958495215543}, "transfer": 0.9490670836855254, "scorer": "cell-eval 2025", "uptime": 62.58285555561383, "x": 14}, {"run": "v2.1", "commit": "237edfddacde", "lane": "magnitude", "title": "increase _GLOBAL_SCALE from 2.0 to 4.0", "pr": 10, "author": "agent-4", "reviewers": ["agent-12"], "gate_mean": 0.18242799192937187, "overall": 0.18380613595716214, "official": 0.18380613595716214, "mae": 0.0, "pds": 0.3896752706078269, "des": 0.16174313726365952, "hidden": 0.17282323191256785, "hid": {"mae": 0.0, "pds": 0.36928639650702655, "des": 0.14918329923067694}, "transfer": 0.9473504043144729, "scorer": "cell-eval 2025", "uptime": 65.30513888895511, "x": 15}, {"run": "v2.1", "commit": "5f0d6f3c24bb", "lane": "magnitude", "title": "increase _GLOBAL_SCALE from 4.0 to 6.0", "pr": 11, "author": "agent-4", "reviewers": ["agent-7"], "gate_mean": 0.20170255050683097, "overall": 0.20391054436384856, "official": 0.20391054436384856, "mae": 0.0, "pds": 0.445462114904246, "des": 0.1662695181872997, "hidden": 0.1623879050418126, "hid": {"mae": 0.0, "pds": 0.33306044480829605, "des": 0.15410327031714177}, "transfer": 0.8050860270917253, "scorer": "cell-eval 2025", "uptime": 66.78037777781486, "x": 16}, {"run": "v2.1", "commit": "513224c88c20", "lane": "selection", "title": "mask by expressed & |lfc| > 0.15", "pr": 12, "author": "agent-3", "reviewers": ["agent-12"], "gate_mean": 0.21314017608650737, "overall": 0.2139559547417452, "official": 0.2139559547417452, "mae": 0.0, "pds": 0.4754371357202324, "des": 0.1664307285050032, "hidden": 0.16969284552039002, "hid": {"mae": 0.0, "pds": 0.3568699686178196, "des": 0.1522085679433505}, "transfer": 0.796156072666078, "scorer": "cell-eval 2025", "uptime": 69.98375833339162, "x": 17}], "join": {"v2_last": 0.10484897580418222, "v21_seed": 0.10484897580418213, "gap": 8.326672684688674e-17}, "join_index": 8, "merges": 17, "leaderboard": {"source": "final VCC 2025 leaderboard, pages 1, 5 and 10 of 10 (100 entries); screenshots docs/Screenshot 2026-12-16 at 16.54.12/20/32.png", "entries": 100, "scale_note": "overall is printed x100: 34.0 here is 0.340 on the report's scale", "rows": [{"rank": 1, "team": "BM_xTVC", "model": "xTVCM_v01", "overall": 0.34, "raw": {"des": 0.349, "pds": 0.872, "mae": 1.026}}, {"rank": 2, "team": "XLearning Lab", "model": "X", "overall": 0.328, "raw": {"des": 0.356, "pds": 0.85, "mae": 1.069}}, {"rank": 3, "team": "Outlier", "model": "TransPert", "overall": 0.326, "raw": {"des": 0.361, "pds": 0.844, "mae": 4.219}}, {"rank": 4, "team": "CaiLab", "model": "PertsPredictor", "overall": 0.311, "raw": {"des": 0.267, "pds": 0.874, "mae": 1.114}}, {"rank": 5, "team": "V", "model": "VCC", "overall": 0.305, "raw": {"des": 0.258, "pds": 0.87, "mae": 6.999}}, {"rank": 6, "team": "SIMON", "model": "Naive", "overall": 0.305, "raw": {"des": 0.355, "pds": 0.818, "mae": 1.111}}, {"rank": 7, "team": "BioCai", "model": "InferPerts", "overall": 0.297, "raw": {"des": 0.366, "pds": 0.799, "mae": 1.448}}, {"rank": 8, "team": "vcdd", "model": "ensemble_2000_v4", "overall": 0.295, "raw": {"des": 0.285, "pds": 0.84, "mae": 2.566}}, {"rank": 9, "team": "Cellamander", "model": "Axolotl", "overall": 0.295, "raw": {"des": 0.27, "pds": 0.848, "mae": 5.391}}, {"rank": 10, "team": "rooooy", "model": "5f", "overall": 0.294, "raw": {"des": 0.29, "pds": 0.836, "mae": 3.054}}, {"rank": 41, "team": "Zebulon Chow", "model": "Peter_Martin_Ray", "overall": 0.19, "raw": {"des": 0.305, "pds": 0.675, "mae": 6.647}}, {"rank": 42, "team": "ttt", "model": "GLM", "overall": 0.189, "raw": {"des": 0.27, "pds": 0.692, "mae": 1.807}}, {"rank": 43, "team": "INTERSTELLAR", "model": "zwdmd_final", "overall": 0.188, "raw": {"des": 0.27, "pds": 0.69, "mae": 2.178}}, {"rank": 44, "team": "BHJP5RLL21", "model": "scPEC", "overall": 0.185, "raw": {"des": 0.299, "pds": 0.671, "mae": 1.02}}, {"rank": 45, "team": "chocoloate", "model": "trail85", "overall": 0.184, "raw": {"des": 0.292, "pds": 0.672, "mae": 0.892}}, {"rank": 46, "team": "4vcc", "model": "vcc_final", "overall": 0.18, "raw": {"des": 0.121, "pds": 0.76, "mae": 0.124}}, {"rank": 47, "team": "CellSpace", "model": "cc", "overall": 0.175, "raw": {"des": 0.268, "pds": 0.672, "mae": 0.279}}, {"rank": 48, "team": "unPerturbed", "model": "NormLog02", "overall": 0.173, "raw": {"des": 0.219, "pds": 0.695, "mae": 1.417}}, {"rank": 49, "team": "Shien", "model": "kilington", "overall": 0.173, "raw": {"des": 0.219, "pds": 0.695, "mae": 1.417}}, {"rank": 50, "team": "fighter123", "model": "01_pred", "overall": 0.165, "raw": {"des": 0.221, "pds": 0.683, "mae": 0.565}}, {"rank": 91, "team": "Zhaojun", "model": "308ep_pds_float64_14_nogear", "overall": 0.094, "raw": {"des": 0.162, "pds": 0.611, "mae": 1.348}}, {"rank": 92, "team": "bbbbaseline", "model": "308ep_80duan_14", "overall": 0.094, "raw": {"des": 0.162, "pds": 0.611, "mae": 1.348}}, {"rank": 93, "team": "KT", "model": "vcc_4", "overall": 0.094, "raw": {"des": 0.205, "pds": 0.587, "mae": 0.044}}, {"rank": 94, "team": "nanan", "model": "ns94", "overall": 0.094, "raw": {"des": 0.296, "pds": 0.538, "mae": 0.297}}, {"rank": 95, "team": "KS", "model": "Gemax#1 submission", "overall": 0.091, "raw": {"des": 0.153, "pds": 0.611, "mae": 0.262}}, {"rank": 96, "team": "Xiaomei", "model": "baseline", "overall": 0.091, "raw": {"des": 0.176, "pds": 0.599, "mae": 1.324}}, {"rank": 97, "team": "na", "model": "sh1", "overall": 0.085, "raw": {"des": 0.213, "pds": 0.569, "mae": 0.117}}, {"rank": 98, "team": "Haohang", "model": "gears", "overall": 0.084, "raw": {"des": 0.169, "pds": 0.592, "mae": 1.334}}, {"rank": 99, "team": "poseidonchogowang", "model": "chowo", "overall": 0.084, "raw": {"des": 0.089, "pds": 0.632, "mae": 0.204}}, {"rank": 100, "team": "ATeam", "model": "Submit", "overall": 0.083, "raw": {"des": 0.196, "pds": 0.576, "mae": 0.077}}]}, "hidden_seed_spread": 0.004762035216166194, "status": {"hours": 27.07, "segment_hours": 0.25, "agents": 12, "main": 0.21314017608650737, "prs": {"opened": 12, "merged": 9, "reviewed": 10, "rejected": 2, "open": 0}, "evaluations": {"attempted": 1, "completed": 0, "failed": 1}}, "panel": {"dev_targets": 50, "seeds": [0, 1, 2], "scored_seed": 0}, "threshold": 0.0058}/*END*/;
+const $ = s => document.querySelector(s);
+const f4 = v => (v === null || v === undefined) ? "—" : v.toFixed(4);
+const pct = v => Math.round(v * 100) + "%";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SMALL = ("zero one two three four five six seven eight nine ten eleven twelve " +
+  "thirteen fourteen fifteen sixteen seventeen eighteen nineteen").split(" ");
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty"];
+const words = n => (n == null) ? "" : n < 20 ? SMALL[n]
+  : n < 60 ? TENS[Math.floor(n / 10)] + (n % 10 ? "-" + SMALL[n % 10] : "") : String(n);
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const paras = list => list.filter(Boolean).map(t => "<p>" + t + "</p>").join("");
+
+/* the six lanes, in words: the file names are code, not something to read */
+const LANE = {
+  response: "the shape of the response",
+  magnitude: "the strength of the response",
+  selection: "which genes respond",
+  sampling: "turning a profile into cells",
+  knowledge: "outside biological knowledge",
+  pipeline: "how the parts fit together",
+};
+const laneWords = l => LANE[l] || l || "";
+
+/* ---------- theme ---------- */
+const btn = $("#themeBtn");
+const prefDark = () => matchMedia("(prefers-color-scheme:dark)").matches;
+let dark = prefDark();
+const paint = () => {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  btn.textContent = dark ? "switch to light" : "switch to dark";
+  // every figure reads the theme's CSS variables at draw time, so all of
+  // them are redrawn together rather than inheriting last theme's colours
+  draw();
+  drawMetrics();
+  drawMap();
+  drawBoard();
+};
+btn.onclick = () => { dark = !dark; paint(); };
+
+/* ---------- tooltip ---------- */
+const tip = $("#tip");
+const showTip = (e, html) => {
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY - r.height - 12;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y < 8) y = e.clientY + 16;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+};
+const hideTip = () => { tip.style.opacity = 0; };
+
+const tiles = rows => rows.map(([c, lab, val, sub]) =>
+  '<div class="tile ' + c + '"><div class="lab">' + lab + '</div>' +
+  '<div class="val">' + val + '</div><div class="sub">' + sub + "</div></div>").join("");
+
+/* ---------- the data ---------- */
+const L = DATA.line;
+const SCORED = L.filter(p => p.overall != null);   /* a merge whose score has not
+   landed yet is a real row in the table and no point on the line */
+const first = SCORED[0], last = SCORED[SCORED.length - 1];
+const N = DATA.merges != null ? DATA.merges : L.length - 1;
+/* the last merge before the agents were given the sandbox: the one moment the
+   setup changed, and the only mark the charts carry */
+const J = DATA.join_index;
+const PATCHES = (DATA.prs_all || []).length;
+const st = DATA.status || {};
+const V2M = DATA.v2_meta || {};
+const HID = L.filter(p => p.hidden != null);
+const lastHid = HID.length ? HID[HID.length - 1] : null;
+/* Like with like: the hidden number after the dashed line is a three-seed
+   mean, so it is compared with the gate's own three-seed dev mean; before it,
+   both are single seeds. */
+const devOf = p => p.gate_mean != null ? p.gate_mean : p.overall;
+const what = p => p.x === 0 ? "The program the agents were given" : (p.title || "");
+
+/* ---------- header ---------- */
+$("#standfirst").textContent =
+  "A swarm of AI agents works on one program that predicts how a human stem cell " +
+  "responds when one of its genes is knocked down. No agent can change the program " +
+  "alone: another agent reviews every change, and the system scores it again before " +
+  "accepting it. The agents submitted " + PATCHES + " changes and " + N + " were " +
+  "accepted. The program's score on the challenge's official measure rose from " +
+  f4(first.overall) + " to " + f4(last.overall) + ".";
+
+$("#bar").textContent = DATA.threshold.toFixed(4);
+
+/* ---------- the climb ---------- */
+$("#lede").textContent =
+  "The program the agents started with scored " + f4(first.overall) + ", barely " +
+  "better than giving the same answer for every target. After " + N + " merged " +
+  "changes it scores " + f4(last.overall) + " on the dev panel" +
+  (lastHid ? " and " + f4(lastHid.hidden) + " on the hidden panel" : "") + ". Each " +
+  "point below is one change: written by one agent, approved by another, and scored " +
+  "again by the gate before it was accepted.";
+
+const lineKey = c => '<svg width="24" height="12" aria-hidden="true"><line x1="1" y1="6" ' +
+  'x2="23" y2="6" stroke="' + c + '" stroke-width="2.5" stroke-linecap="round"/>' +
+  '<circle cx="12" cy="6" r="4" fill="' + c + '" stroke="var(--bg)" stroke-width="1.5"/></svg>';
+$("#trajLegend").innerHTML =
+  "<span>" + lineKey("var(--accent)") + "the dev panel: 50 targets the gate decides on</span>" +
+  "<span>" + lineKey("var(--net)") + "the hidden panel: 100 targets no agent has seen</span>";
+
+function draw() {
+  const svg = $("#traj"), W = 652, H = 400;
+  const m = { t: 52, r: 92, b: 56, l: 46 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const ys = L.map(p => p.overall).concat(L.map(p => p.hidden))
+              .filter(v => v != null);
+  const ymax = Math.max(...ys) * 1.12, ymin = 0;
+  const X = i => m.l + (L.length < 2 ? 0 : i * iw / (L.length - 1));
+  const Y = v => m.t + ih - (v - ymin) / (ymax - ymin) * ih;
+
+  let s = "";
+  /* grid + y axis */
+  const ticks = 5;
+  for (let k = 0; k <= ticks; k++) {
+    const v = ymin + (ymax - ymin) * k / ticks, y = Y(v);
+    s += '<line x1="' + m.l + '" y1="' + y + '" x2="' + (m.l + iw) + '" y2="' + y +
+         '" stroke="var(--grid)" stroke-width="1"/>' +
+         '<text class="ax" x="' + (m.l - 12) + '" y="' + (y + 4) +
+         '" text-anchor="end">' + v.toFixed(2) + "</text>";
+  }
+
+  /* the one change to the setup: a rule and a sentence, not a second colour.
+     It falls between the last merge before the sandbox and the first after. */
+  if (J > 0 && J < L.length - 1) {
+    const jx = (X(J) + X(J + 1)) / 2;
+    s += '<line x1="' + jx + '" y1="' + (m.t - 44) + '" x2="' + jx + '" y2="' + (m.t + ih) +
+         '" stroke="var(--axis)" stroke-width="1.5" stroke-dasharray="3 4"/>';
+    s += '<text class="ann" x="' + (jx + 8) + '" y="' + (m.t - 32) +
+         '" text-anchor="start">Here the agents were given a new tool,</text>' +
+         '<text class="ann" x="' + (jx + 8) + '" y="' + (m.t - 16) +
+         '" text-anchor="start">a sandbox for testing ideas on the training data</text>';
+  }
+
+  /* the dev panel */
+  const pts = SCORED;
+  s += '<path d="' + pts.map((p, i) => (i ? "L" : "M") + X(p.x) + " " + Y(p.overall)).join(" ") +
+       '" fill="none" stroke="var(--accent)" stroke-width="2" ' +
+       'stroke-linejoin="round" stroke-linecap="round"/>';
+  pts.forEach(p => {
+    s += '<circle cx="' + X(p.x) + '" cy="' + Y(p.overall) + '" r="5" ' +
+         'fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/>';
+  });
+
+  /* the hidden panel, on the same axis and in the same units, from the
+     program the agents were given to the last merge */
+  if (HID.length > 1) {
+    s += '<path d="' + HID.map((p, i) => (i ? "L" : "M") + X(p.x) + " " + Y(p.hidden))
+         .join(" ") + '" fill="none" stroke="var(--net)" stroke-width="2" ' +
+         'stroke-linejoin="round" stroke-linecap="round"/>';
+    HID.forEach(p => {
+      s += '<circle cx="' + X(p.x) + '" cy="' + Y(p.hidden) + '" r="4.5" ' +
+           'fill="var(--net)" stroke="var(--bg)" stroke-width="2"/>';
+    });
+    const hN = HID[HID.length - 1];
+    s += '<text class="lbl" x="' + (X(hN.x) + 14) + '" y="' + (Y(hN.hidden) + 2) +
+         '" text-anchor="start">' + f4(hN.hidden) + "</text>";
+    s += '<text class="ax" x="' + (X(hN.x) + 14) + '" y="' + (Y(hN.hidden) + 19) +
+         '" text-anchor="start">hidden panel</text>';
+    /* the gap between the two at the end is the thing to look at */
+    if (hN.overall != null) {
+      s += '<line x1="' + X(hN.x) + '" y1="' + Y(hN.overall) + '" x2="' + X(hN.x) +
+           '" y2="' + Y(hN.hidden) + '" stroke="var(--axis)" stroke-width="1" ' +
+           'stroke-dasharray="2 3"/>';
+    }
+  }
+
+  /* a direct label at the end only: the starting value is in the tiles, and
+     a label at the start would lie across the steep first step */
+  s += '<text class="lbl" x="' + (X(last.x) + 14) + '" y="' + (Y(last.overall) - 2) +
+       '" text-anchor="start">' + f4(last.overall) + "</text>";
+  s += '<text class="ax" x="' + (X(last.x) + 14) + '" y="' + (Y(last.overall) + 15) +
+       '" text-anchor="start">dev panel</text>';
+
+  /* x axis */
+  s += '<line x1="' + m.l + '" y1="' + (m.t + ih) + '" x2="' + (m.l + iw) +
+       '" y2="' + (m.t + ih) + '" stroke="var(--axis)" stroke-width="1"/>';
+  s += '<text class="ax" x="' + m.l + '" y="' + (m.t + ih + 24) +
+       '" text-anchor="start">the program as given</text>';
+  s += '<text class="ax" x="' + (m.l + iw) + '" y="' + (m.t + ih + 24) +
+       '" text-anchor="end">change ' + (L.length - 1) + "</text>";
+  s += '<text class="ax" x="' + (m.l + iw / 2) + '" y="' + (m.t + ih + 48) +
+       '" text-anchor="middle">merged changes, in the order they landed</text>';
+
+  /* hit targets, larger than the marks */
+  pts.forEach(p => {
+    s += '<circle class="hit" data-i="' + p.x + '" cx="' + X(p.x) + '" cy="' +
+         Y(p.overall) + '" r="16" fill="transparent" style="cursor:default"/>';
+  });
+  svg.innerHTML = s;
+
+  svg.querySelectorAll(".hit").forEach(h => {
+    const p = L.find(q => q.x === +h.dataset.i);
+    h.addEventListener("mousemove", e => showTip(e,
+      "<b>" + esc(what(p)) + "</b><br>" +
+      (p.lane ? esc(cap(laneWords(p.lane))) + "<br>" : "") +
+      "dev panel " + f4(p.overall) +
+      (p.hidden != null ? "<br>hidden panel " + f4(p.hidden) : "")));
+    h.addEventListener("mouseleave", hideTip);
+  });
+}
+
+$("#trajCap").textContent =
+  "The gap between the two lines is progress that does not carry over to targets " +
+  "no agent has seen.";
+
+$("#toolsNote").innerHTML = (function () {
+  const before = V2M.agents, after = st.agents;
+  const thr0 = V2M.threshold;
+  return paras([
+    "<b>The dashed line marks the one change to how the swarm worked.</b> Before " +
+    "it, the only way for an agent to test an idea was a full evaluation of its " +
+    "copy, which is expensive.",
+    "After it, agents could also run their own code on the 150 training targets in " +
+    "a sandbox and see the result cheaply: the highlighted <code>explore</code> " +
+    "step in the diagram. The sandbox has no access to the dev or hidden panel, so " +
+    "it cannot reveal any answers.",
+    "Other things changed at the same point. The gate switched from six measures of " +
+    "our own design" + (thr0 ? " (bar " + thr0.toFixed(2) + ")" : "") + " to the " +
+    "challenge's three. " +
+    (before && after && before !== after
+      ? "The swarm went from " + before + " agents to " + after + ", and every " +
+        "agent moved into a locked container."
+      : "Every agent moved into a locked container."),
+    "The program itself did not change at the line: the last version before it is " +
+    "the one the agents after it started from.",
+  ]);
+})();
+
+/* ---------- the three measures, side by side ---------- */
+const METRICS = [
+  { k: "mae", name: "Size of the error", code: "mae" },
+  { k: "pds", name: "Telling targets apart", code: "discrimination_score_l1" },
+  { k: "des", name: "Naming the right genes", code: "overlap_at_N" },
+];
+
+function drawMetrics() {
+  const svg = $("#metrics"), W = 652, H = 250;
+  const gap = 22, pw = (W - gap * 2) / 3;
+  const m = { t: 50, r: 6, b: 30, l: 38 };
+  let s = "";
+
+  METRICS.forEach((M, idx) => {
+    const ox = idx * (pw + gap);
+    const iw = pw - m.l - m.r, ih = H - m.t - m.b;
+    const dev = L.filter(p => p[M.k] != null);
+    const hid = L.filter(p => p.hid && p.hid[M.k] != null);
+    const vals = dev.map(p => p[M.k]).concat(hid.map(p => p.hid[M.k]));
+    const top = Math.max(...vals, 0.0001) * 1.2;
+    const X = i => ox + m.l + (L.length < 2 ? 0 : i * iw / (L.length - 1));
+    const Y = v => m.t + ih - v / top * ih;
+
+    s += '<text class="bt" x="' + ox + '" y="16">' + esc(M.name) + "</text>";
+    s += '<text class="dn" x="' + ox + '" y="33">' + esc(M.code) + "</text>";
+
+    for (let k = 0; k <= 3; k++) {
+      const v = top * k / 3, y = Y(v);
+      s += '<line x1="' + (ox + m.l) + '" y1="' + y + '" x2="' + (ox + m.l + iw) +
+           '" y2="' + y + '" stroke="var(--grid)" stroke-width="1"/>' +
+           '<text class="ax" x="' + (ox + m.l - 6) + '" y="' + (y + 4) +
+           '" text-anchor="end">' + v.toFixed(top < 0.1 ? 3 : 2) + "</text>";
+    }
+
+    if (dev.length > 1) {
+      s += '<path d="' + dev.map((p, i) => (i ? "L" : "M") + X(p.x) + " " + Y(p[M.k]))
+           .join(" ") + '" fill="none" stroke="var(--accent)" stroke-width="2" ' +
+           'stroke-linejoin="round"/>';
+    }
+    if (hid.length > 1) {
+      s += '<path d="' + hid.map((p, i) => (i ? "L" : "M") + X(p.x) + " " + Y(p.hid[M.k]))
+           .join(" ") + '" fill="none" stroke="var(--net)" stroke-width="2" ' +
+           'stroke-linejoin="round"/>';
+    }
+    const lastDev = dev[dev.length - 1], lastH = hid[hid.length - 1];
+    if (lastDev) {
+      s += '<circle cx="' + X(lastDev.x) + '" cy="' + Y(lastDev[M.k]) + '" r="4" ' +
+           'fill="var(--accent)" stroke="var(--bg)" stroke-width="1.5"/>';
+      s += '<text class="lbl" x="' + (X(lastDev.x) - 6) + '" y="' +
+           (Y(lastDev[M.k]) - 10) + '" text-anchor="end">' + lastDev[M.k].toFixed(3) +
+           "</text>";
+    }
+    if (lastH) {
+      s += '<circle cx="' + X(lastH.x) + '" cy="' + Y(lastH.hid[M.k]) + '" r="4" ' +
+           'fill="var(--net)" stroke="var(--bg)" stroke-width="1.5"/>';
+    }
+    s += '<line x1="' + (ox + m.l) + '" y1="' + (m.t + ih) + '" x2="' + (ox + m.l + iw) +
+         '" y2="' + (m.t + ih) + '" stroke="var(--axis)" stroke-width="1"/>';
+    s += '<text class="ax" x="' + (ox + m.l + iw / 2) + '" y="' + (m.t + ih + 20) +
+         '" text-anchor="middle">merged changes</text>';
+
+    L.forEach(p => {
+      if (p[M.k] == null) return;
+      s += '<circle class="xhit" data-m="' + M.k + '" data-x="' + p.x + '" cx="' +
+           X(p.x) + '" cy="' + Y(p[M.k]) + '" r="11" fill="transparent"/>';
+    });
+  });
+  svg.innerHTML = s;
+
+  svg.querySelectorAll(".xhit").forEach(h => {
+    const p = L.find(q => String(q.x) === h.dataset.x), k = h.dataset.m;
+    const M = METRICS.find(x => x.k === k);
+    h.addEventListener("mousemove", e => showTip(e,
+      "<b>" + esc(what(p)) + "</b><br>" + esc(M.name) + "<br>dev panel " +
+      p[k].toFixed(4) +
+      (p.hid && p.hid[k] != null ? "<br>hidden panel " + p.hid[k].toFixed(4) : "")));
+    h.addEventListener("mouseleave", hideTip);
+  });
+}
+
+$("#metCap").textContent =
+  "Each measure on its own scale. Blue is the dev panel, orange the hidden one.";
+
+(function metricNote() {
+  const flat = METRICS.filter(M => {
+    const v = L.filter(p => p[M.k] != null).slice(1);
+    return v.length && v.every(p => p[M.k] <= 1e-9);
+  });
+  const f0 = L[0], lN = last;
+  const move = k => f0[k] != null && lN[k] != null
+    ? "from " + f0[k].toFixed(3) + " to " + lN[k].toFixed(3) : "";
+  $("#metNote").innerHTML = paras([
+    flat.length
+      ? "<b>One of the three measures has been zero since the first merge.</b> The " +
+        "error measure only counts when the program's error is smaller than the " +
+        "error of giving the same answer for every target. This program's error has " +
+        "always been larger."
+      : "",
+    flat.length
+      ? "So a third of the official score was out of reach, and all of the gain came " +
+        "from the other two measures."
+      : "",
+    "Those two also moved differently. Telling targets apart rose " + move("pds") +
+    " on the dev panel; naming the right genes rose " + move("des") + ".",
+    "The swarm got much better at telling which target a prediction belongs to, and " +
+    "only a little better at naming the genes that change.",
+  ]);
+})();
+
+/* ---------- every patch ---------- */
+const MAP = (DATA.prs_all || []).filter(p => p.main_after != null);
+const SEED0 = SCORED.length ? SCORED[0].overall : 0;
+const vx = { x0: 0.4, x1: MAP.length + 0.6 };
+
+const mColor = p => p.status === "merged" ? "var(--ok)"
+  : p.status === "rejected" ? "var(--net)"
+  : p.status === "approved" ? "var(--dep)" : "var(--bin)";
+
+/* one key per kind of marker that is actually on the map, drawn the same way */
+const markKey = status => {
+  const c = mColor({ status: status });
+  const g = status === "merged"
+    ? '<circle cx="8" cy="8" r="6" fill="' + c + '"/>'
+    : status === "rejected"
+    ? '<circle cx="8" cy="8" r="5.5" fill="none" stroke="' + c + '" stroke-width="2"/>' +
+      '<path d="M5.6 5.6 L10.4 10.4 M10.4 5.6 L5.6 10.4" stroke="' + c +
+      '" stroke-width="1.6"/>'
+    : '<circle cx="8" cy="8" r="5.5" fill="none" stroke="' + c + '" stroke-width="2"' +
+      (status === "approved" ? ' stroke-dasharray="3 2"' : "") + "/>";
+  return '<svg width="16" height="16" aria-hidden="true">' + g + "</svg>";
+};
+/* ---------- what each change cost, counted in patches ---------- */
+(function costInPatches() {
+  const all = DATA.prs_all || [];
+  const count = st => all.filter(p => p.status === st).length;
+  const merged = count("merged");
+  $("#costTiles").innerHTML = tiles([
+    ["hero", "Patches submitted", String(all.length), "by all the agents together"],
+    ["", "Changes merged", String(merged),
+     merged ? (all.length / merged).toFixed(1) + " patches per accepted change" : ""],
+    ["", "Rejected by the gate", String(count("rejected")), "scored, but not good enough"],
+    ["", "Went stale in the queue", String(count("stale")),
+     "the program changed while they waited"],
+  ]);
+  /* the patches submitted before the dashed line are the earlier swarm's list */
+  const split = (V2M.prs || []).length;
+  const before = all.slice(0, split), after = all.slice(split);
+  const got = a => a.filter(p => p.status === "merged").length;
+  $("#costNote").innerHTML = split && after.length ? paras([
+    "Before the dashed line, " + got(before) + " of " + before.length + " patches " +
+    "were accepted; after it, " + got(after) + " of " + after.length + ".",
+    "The sandbox, which lets agents test an idea before submitting it, is one likely " +
+    "reason. But the gate and the number of agents changed at the same point, so we " +
+    "cannot say how much is due to the sandbox.",
+  ]) : "";
+})();
+
+const MAPKEYS = [
+  ["merged", "merged; a bigger dot cleared the bar by more"],
+  ["rejected", "rejected: scored, but not good enough"],
+  ["stale", "went stale: the program changed while it waited"],
+  ["approved", "approved and still waiting to be merged"],
+];
+$("#mapLegend").innerHTML = MAPKEYS
+  .filter(([k]) => MAP.some(p => p.status === k))
+  .map(([k, text]) => "<span>" + markKey(k) + text + "</span>").join("");
+
+function drawMap() {
+  const svg = $("#prmap"), W = 652, H = 380, m = { t: 30, r: 14, b: 46, l: 46 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  if (!MAP.length) { svg.innerHTML = ""; return; }
+  const vals = MAP.map(p => p.main_after).concat([SEED0]);
+  let y0 = Math.min(...vals), y1 = Math.max(...vals);
+  const pad = Math.max((y1 - y0) * 0.18, 0.004);
+  y0 = Math.max(0, y0 - pad); y1 = y1 + pad;
+
+  const X = v => m.l + (v - vx.x0) / (vx.x1 - vx.x0) * iw;
+  const Y = v => m.t + ih - (v - y0) / (y1 - y0) * ih;
+  let s = '<clipPath id="cp"><rect x="' + m.l + '" y="' + m.t + '" width="' + iw +
+          '" height="' + ih + '"/></clipPath>';
+
+  const span = y1 - y0;
+  const step = span > 0.12 ? 0.02 : span > 0.05 ? 0.01 : span > 0.02 ? 0.005 : 0.002;
+  for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) {
+    const y = Y(v);
+    s += '<line x1="' + m.l + '" y1="' + y + '" x2="' + (m.l + iw) + '" y2="' + y +
+         '" stroke="var(--grid)" stroke-width="1"/>' +
+         '<text class="ax" x="' + (m.l - 12) + '" y="' + (y + 4) +
+         '" text-anchor="end">' + v.toFixed(step < 0.005 ? 3 : 2) + "</text>";
+  }
+
+  /* the trend: where the shared program stood after each patch was ruled on */
+  let d = "M " + X(vx.x0) + " " + Y(SEED0), prev = SEED0;
+  MAP.forEach(p => {
+    d += " L " + X(p.seq) + " " + Y(prev) + " L " + X(p.seq) + " " + Y(p.main_after);
+    prev = p.main_after;
+  });
+  d += " L " + X(vx.x1) + " " + Y(prev);
+  s += '<g clip-path="url(#cp)"><path d="' + d + '" fill="none" stroke="var(--accent)" ' +
+       'stroke-width="2" stroke-linejoin="round"/>';
+
+  MAP.forEach(p => {
+    const x = X(p.seq), y = Y(p.main_after), c = mColor(p);
+    if (p.status === "merged") {
+      const r = 5 + Math.min(Math.max(p.bars || 1, 0), 5) * 0.8;
+      s += '<circle cx="' + x + '" cy="' + y + '" r="' + r.toFixed(1) +
+           '" fill="' + c + '" stroke="var(--bg)" stroke-width="2"/>';
+    } else if (p.status === "rejected") {
+      s += '<circle cx="' + x + '" cy="' + y + '" r="6" fill="var(--bg)" stroke="' + c +
+           '" stroke-width="2.5"/><path d="M ' + (x - 3.4) + " " + (y - 3.4) + " L " +
+           (x + 3.4) + " " + (y + 3.4) + " M " + (x + 3.4) + " " + (y - 3.4) + " L " +
+           (x - 3.4) + " " + (y + 3.4) + '" stroke="' + c + '" stroke-width="2"/>';
+    } else {
+      s += '<circle cx="' + x + '" cy="' + y + '" r="6" fill="var(--bg)" stroke="' + c +
+           '" stroke-width="2.5"' +
+           (p.status === "approved" ? ' stroke-dasharray="3 2"' : "") + "/>";
+    }
+    s += '<circle class="mhit" data-s="' + p.seq + '" cx="' + x + '" cy="' + y +
+         '" r="12" fill="transparent"/>';
+  });
+  s += "</g>";
+
+  s += '<line x1="' + m.l + '" y1="' + (m.t + ih) + '" x2="' + (m.l + iw) + '" y2="' +
+       (m.t + ih) + '" stroke="var(--axis)" stroke-width="1"/>';
+  const tick = (vx.x1 - vx.x0) > 14 ? 4 : (vx.x1 - vx.x0) > 6 ? 2 : 1;
+  for (let k = Math.ceil(vx.x0); k <= vx.x1; k++) {
+    if (k % tick) continue;
+    s += '<text class="ax" x="' + X(k) + '" y="' + (m.t + ih + 22) +
+         '" text-anchor="middle">' + k + "</text>";
+  }
+  s += '<text class="ax" x="' + (m.l + iw / 2) + '" y="' + (m.t + ih + 46) +
+       '" text-anchor="middle">patches, in the order they were submitted</text>';
+  s += '<text class="ax" x="' + m.l + '" y="' + (m.t - 10) +
+       '" text-anchor="start">score of the shared program after each patch</text>';
+  svg.innerHTML = s;
+
+  svg.querySelectorAll(".mhit").forEach(h => {
+    const p = MAP.find(q => String(q.seq) === h.dataset.s);
+    const verdict = p.status === "merged"
+      ? "merged; the program's score moved to " + f4(p.main_after)
+      : p.status === "approved" ? "approved, still waiting to be merged"
+      : p.status === "stale" ? "went stale: the program changed while it waited"
+      : "rejected: it did not clear the bar";
+    const measured = p.bars == null || p.gain == null ? ""
+      : p.gain > 0
+        ? "<br>it scored +" + p.gain.toFixed(4) + " on the gate's measure, " +
+          p.bars.toFixed(1) + " times the bar"
+        : "<br>it scored " + p.gain.toFixed(4) + " on the gate's measure: no gain";
+    h.addEventListener("mousemove", e => showTip(e,
+      "<b>" + esc(p.title) + "</b><br>patch " + p.seq + " of " + MAP.length + ", " +
+      esc(laneWords(p.lane)) + "<br>" + verdict + measured));
+    h.addEventListener("mouseleave", hideTip);
+  });
+}
+
+$("#mapCap").textContent =
+  "Every patch, in the order it was submitted.";
+
+const staleOnes = MAP.filter(p => p.status === "stale" && (p.bars || 0) > 1);
+$("#staleNote").innerHTML = staleOnes.length ? paras([
+  "<b>" + cap(words(staleOnes.length)) + " patches cleared the bar but were never " +
+  "merged.</b> Each scored above the program it was written for, one by as much as " +
+  Math.max(...staleOnes.map(p => p.bars)).toFixed(1) + " times the bar.",
+  "They went stale because another patch was merged first and changed the program. " +
+  "The gate scores one patch at a time, and that queue, not the agents, limited how " +
+  "fast the program improved.",
+]) : "";
+
+/* ---------- the table ---------- */
+$("#merges tbody").innerHTML = L.map((p, i) => {
+  const prev = i ? L[i - 1].overall : null;
+  const gain = (prev != null && p.overall != null) ? p.overall - prev : null;
+  return "<tr>" +
+    "<td>" + (i || "—") + "</td>" +
+    "<td>" + esc(p.lane ? laneWords(p.lane) : "—") + "</td>" +
+    "<td>" + esc(what(p)) + "</td>" +
+    '<td class="num">' + f4(p.overall) + "</td>" +
+    '<td class="num">' + (gain == null ? "—" : (gain >= 0 ? "+" : "") + gain.toFixed(4)) + "</td>" +
+    '<td class="num">' + f4(p.hidden) + "</td></tr>";
+}).join("");
+
+/* ---------- does it hold on targets no agent has seen ---------- */
+$("#transfer").innerHTML = (function () {
+  const T = L.filter(p => p.hidden != null && devOf(p) != null);
+  if (T.length < 3) return paras(["The hidden panel has been scored on " + T.length +
+    " versions of the program so far, which is too few to say anything."]);
+  const share = p => p.hidden / devOf(p);
+  const before = T.filter(p => p.x > 0 && p.x <= J), after = T.filter(p => p.x > J);
+  const falls = T.slice(1).map((p, i) => ({ p: p, prev: T[i], d: p.hidden - T[i].hidden }))
+    .filter(o => o.d < 0);
+  const noise = DATA.hidden_seed_spread;
+  const lastT = T[T.length - 1];
+
+  const out = [
+    "Every version of the program was also scored on the hidden panel: 100 targets " +
+    "no agent has seen, with random seeds nobody tuned for.",
+    "The hidden score rose from " + f4(T[0].hidden) + " to " + f4(lastT.hidden) +
+    " over the experiment, so most of the progress is real on new targets.",
+  ];
+  if (falls.length) {
+    out.push("It went down " + (falls.length === 1 ? "once" : falls.length === 2 ? "twice"
+        : words(falls.length) + " times") + " in " + words(T.length - 1) + " merges. " +
+      falls.map(o => "“" + esc(o.p.title) + "” lowered it by " + (-o.d).toFixed(4) +
+        (noise == null ? "."
+          : -o.d <= noise ? ". That is smaller than the normal variation between random " +
+            "seeds (" + noise.toFixed(4) + "), so it means nothing."
+          : ", which is more than that variation.")).join(" "));
+  }
+  if (before.length && after.length) {
+    const rng = a => {
+      const v = a.map(share);
+      return pct(Math.min(...v)) + " to " + pct(Math.max(...v)) + " of the dev score (" +
+        pct(v.reduce((x, y) => x + y, 0) / v.length) + " on average)";
+    };
+    out.push("<b>After the dashed line, less of each gain carried over.</b> Before it, " +
+      "the hidden score was " + rng(before) + ". After it, " + rng(after) +
+      ", ending at " + pct(share(lastT)) + ".");
+    out.push("The later changes still helped on new targets, but less than on the 50 " +
+      "targets the gate could see.");
+    out.push("Several things changed at the dashed line, and we cannot separate their " +
+      "effects. But one of them was that the gate began scoring exactly this measure " +
+      "on those 50 targets. A gate that always scores the same 50 targets rewards " +
+      "changes that fit those targets.");
+  }
+  const best = T.reduce((a, b) => (b.hidden > a.hidden ? b : a));
+  if (best !== lastT && falls.length) {
+    const worst = falls.reduce((a, b) => (b.d < a.d ? b : a));
+    const scale = T.filter(p => /global_scale|magnitude scale factor/i.test(p.title || ""));
+    out.push("<b>The newest program is not the best one on new targets.</b> " +
+      (scale.length > 1
+        ? cap(words(scale.length)) + " merges only raised one number, the overall " +
+          "strength of the predicted response, from 0.85 to 6.0. "
+        : "") +
+      "“" + esc(worst.p.title) + "” gained " +
+      (devOf(worst.p) - devOf(worst.prev)).toFixed(4) + " on the dev panel but lost " +
+      (-worst.d).toFixed(4) + " on the hidden one.");
+    out.push("On new targets, the best version is still “" + esc(best.title) +
+      "”, at " + f4(best.hidden) + ", compared with " + f4(lastT.hidden) +
+      " for the newest.");
+    out.push("When a gate can see only 50 targets, sooner or later it accepts a " +
+      "change that helps on those 50 and hurts everywhere else. This is where that " +
+      "happened.");
+  }
+  return paras(out);
+})();
+
+
+/* ---------- against the 2025 leaderboard ---------- */
+const LB = ((DATA.leaderboard || {}).rows || []).slice().sort((a, b) => a.rank - b.rank);
+const LBN = (DATA.leaderboard || {}).entries || (LB.length ? LB[LB.length - 1].rank : 0);
+const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th"
+  : ["th", "st", "nd", "rd"][n % 10] || "th");
+/* Where a score would sit among the transcribed rows. Between two known
+   neighbouring ranks it is a place; across an untranscribed stretch it is
+   only a range, and it is said as one. */
+const place = v => {
+  if (!LB.length || v == null) return null;
+  const above = LB.filter(r => r.overall >= v), below = LB.filter(r => r.overall < v);
+  if (!above.length) return { text: "above every entry", at: 0.5 };
+  if (!below.length) return { text: "below all " + LBN + " entries", at: null };
+  const a = above[above.length - 1].rank, b = below[0].rank;
+  return b === a + 1
+    ? { text: "between " + ord(a) + " and " + ord(b) + " of the " + LBN + " entries",
+        at: a + 0.5 }
+    : { text: "somewhere between " + ord(a + 1) + " and " + ord(b), at: null };
+};
+const startHid = HID.length ? HID[0].hidden : null;
+const finalPlace = place(lastHid ? lastHid.hidden : null);
+
+$("#boardText").innerHTML = !LB.length ? "" : paras([
+  "The hidden panel is the challenge's own final test set: the same 100 targets " +
+  "every 2025 entry was ranked on, with the same three measures. So any hidden " +
+  "score on this page can be compared directly with the final leaderboard.",
+  "The leaderboard shows scores multiplied by 100: its top score of " +
+  (LB[0].overall * 100).toFixed(1) + " is " + LB[0].overall.toFixed(3) + " here.",
+  finalPlace
+    ? "<b>The final program scores " + f4(lastHid.hidden) + ", which would place it " +
+      finalPlace.text + "</b>, at " + pct(lastHid.hidden / LB[0].overall) +
+      " of the winner's score."
+    : "",
+  startHid != null && place(startHid)
+    ? "The program the agents started with, at " + f4(startHid) + ", would have " +
+      "finished " + place(startHid).text + "."
+    : "",
+]);
+
+function drawBoard() {
+  const svg = $("#board");
+  if (!LB.length) { svg.innerHTML = ""; return; }
+  const W = 652, H = 330, m = { t: 22, r: 140, b: 46, l: 46 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const ymax = Math.max(LB[0].overall, lastHid ? lastHid.hidden : 0) * 1.12;
+  const X = r => m.l + (r - 1) / Math.max(LBN - 1, 1) * iw;
+  const Y = v => m.t + ih - v / ymax * ih;
+  let s = "";
+  for (let v = 0; v <= ymax + 1e-9; v += 0.1) {
+    const y = Y(v);
+    s += '<line x1="' + m.l + '" y1="' + y + '" x2="' + (m.l + iw) + '" y2="' + y +
+         '" stroke="var(--grid)" stroke-width="1"/>' +
+         '<text class="ax" x="' + (m.l - 10) + '" y="' + (y + 4) +
+         '" text-anchor="end">' + v.toFixed(2) + "</text>";
+  }
+  s += '<text class="ax" x="' + m.l + '" y="' + (m.t - 8) + '" text-anchor="start">' +
+       "official score</text>";
+
+  /* the untranscribed stretches: the scores in them lie between their ends */
+  LB.forEach((r, i) => {
+    const n = LB[i + 1];
+    if (n && n.rank > r.rank + 1) {
+      s += '<line x1="' + X(r.rank) + '" y1="' + Y(r.overall) + '" x2="' + X(n.rank) +
+           '" y2="' + Y(n.overall) + '" stroke="var(--bin)" stroke-width="1.5" ' +
+           'stroke-dasharray="3 4"/>';
+    }
+  });
+  LB.forEach(r => {
+    s += '<circle cx="' + X(r.rank) + '" cy="' + Y(r.overall) + '" r="3.5" ' +
+         'fill="var(--bin)"/>';
+  });
+
+  /* the program's hidden score, drawn across the whole field */
+  const across = (v, dash, value, words) => {
+    const y = Y(v);
+    s += '<line x1="' + m.l + '" y1="' + y + '" x2="' + (m.l + iw) + '" y2="' + y +
+         '" stroke="var(--net)" stroke-width="2"' +
+         (dash ? ' stroke-dasharray="5 4"' : "") + "/>";
+    s += '<text class="lbl" x="' + (m.l + iw + 8) + '" y="' + (y - 2) + '">' + value +
+         "</text>" + '<text class="ax" x="' + (m.l + iw + 8) + '" y="' + (y + 14) + '">' +
+         words + "</text>";
+  };
+  if (startHid != null) across(startHid, true, f4(startHid), "the program as given");
+  if (lastHid) {
+    across(lastHid.hidden, false, f4(lastHid.hidden), "the final program");
+    if (finalPlace && finalPlace.at != null) {
+      const x = X(finalPlace.at), y = Y(lastHid.hidden);
+      s += '<circle cx="' + x + '" cy="' + y + '" r="5" fill="var(--net)" ' +
+           'stroke="var(--bg)" stroke-width="2"/>';
+      s += '<text class="ann" x="' + (x - 8) + '" y="' + (y + 20) +
+           '" text-anchor="end">about ' + ord(Math.ceil(finalPlace.at)) + " of " + LBN +
+           "</text>";
+    }
+  }
+
+  s += '<line x1="' + m.l + '" y1="' + (m.t + ih) + '" x2="' + (m.l + iw) + '" y2="' +
+       (m.t + ih) + '" stroke="var(--axis)" stroke-width="1"/>';
+  [1, 25, 50, 75, LBN].forEach(r => {
+    s += '<text class="ax" x="' + X(r) + '" y="' + (m.t + ih + 20) +
+         '" text-anchor="middle">' + r + "</text>";
+  });
+  s += '<text class="ax" x="' + (m.l + iw / 2) + '" y="' + (m.t + ih + 40) +
+       '" text-anchor="middle">place on the final leaderboard</text>';
+
+  LB.forEach(r => {
+    s += '<circle class="bhit" data-r="' + r.rank + '" cx="' + X(r.rank) + '" cy="' +
+         Y(r.overall) + '" r="8" fill="transparent"/>';
+  });
+  svg.innerHTML = s;
+  svg.querySelectorAll(".bhit").forEach(h => {
+    const r = LB.find(q => String(q.rank) === h.dataset.r);
+    h.addEventListener("mousemove", e => showTip(e, "<b>" + ord(r.rank) + ": " +
+      esc(r.team) + "</b><br>" + esc(r.model) + "<br>score " + r.overall.toFixed(3) +
+      ", printed as " + (r.overall * 100).toFixed(1)));
+    h.addEventListener("mouseleave", hideTip);
+  });
+}
+
+/* ---------- method and caveats ---------- */
+/* ---------- conclusion ---------- */
+$("#conclusion").innerHTML = (function () {
+  const T = L.filter(p => p.hidden != null && devOf(p) != null);
+  const share = p => p.hidden / devOf(p);
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const before = T.filter(p => p.x > 0 && p.x <= J).map(share);
+  const after = T.filter(p => p.x > J).map(share);
+  const best = T.reduce((a, b) => (b.hidden > a.hidden ? b : a));
+  const all = DATA.prs_all || [], split = (V2M.prs || []).length;
+  const got = a => a.filter(p => p.status === "merged").length;
+  const flatMae = L.slice(1).every(p => p.mae == null || p.mae <= 1e-9);
+  const bullets = [
+    "The score rose from " + f4(first.overall) + " to " + f4(last.overall) +
+    " on the dev panel, and from " + f4(HID[0].hidden) + " to " + f4(lastHid.hidden) +
+    " on the hidden panel, through " + N + " accepted changes out of " + PATCHES +
+    " patches.",
+    finalPlace
+      ? "On the final 2025 leaderboard, the final program would place " +
+        finalPlace.text + "."
+      : "",
+    before.length && after.length
+      ? "Most gains carried over to new targets, but less after the sandbox was " +
+        "added: the hidden score fell from " + pct(mean(before)) + " to " +
+        pct(mean(after)) + " of the dev score on average."
+      : "",
+    best !== T[T.length - 1]
+      ? "The newest program is not the best one on new targets: “" + esc(best.title) +
+        "” scores " + f4(best.hidden) + " on the hidden panel, against " +
+        f4(T[T.length - 1].hidden) + " for the newest."
+      : "",
+    flatMae
+      ? "The size-of-error measure has been zero since the first merge. All of the gain came " +
+        "from telling targets apart and naming the right genes."
+      : "",
+    split && all.length > split
+      ? "After the sandbox was added, " + got(all.slice(split)) + " of " +
+        (all.length - split) + " patches were accepted, against " +
+        got(all.slice(0, split)) + " of " + split + " before."
+      : "",
+  ].filter(Boolean);
+  return "<p>A swarm of AI agents took a program that was barely better than " +
+    "giving the same answer for every target, and turned it into a mid-table 2025 " +
+    "entry, without ever seeing the answers it was scored on.</p>" +
+    "<ul>" + bullets.map(b => "<li>" + b + "</li>").join("") + "</ul>";
+})();
+
+paint();
+</script>
+</body>
+</html>
